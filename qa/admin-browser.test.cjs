@@ -143,7 +143,7 @@ async function check(name, action) { await action(); results.push(name); console
     for(const lang of ['fa','ar','en','tr']){
       await page.evaluate(l=>ROMANO_ADMIN_I18N.setLanguage(l),lang);
       const header=page.locator('.admin-header');
-      assert.equal(await header.locator('.admin-header-brand').textContent(),'ROMANO');
+      assert.equal(await header.locator('.admin-header-brand').textContent(), ['fa','ar'].includes(lang) ? 'رامن' : 'RAMEN');
       assert.equal(await header.locator('#admin-add-product-shortcut,#admin-logout-button').count(),0);
       const controls=header.locator('button,a[href]');
       assert.equal(await controls.count(),4);
@@ -193,9 +193,12 @@ await check('Order filter group accessible name is localized in all four languag
       const expectedBrand = {fa:'مدیریت',en:'Management',tr:'Yönetim',ar:'الإدارة'}[lang];
       assert.equal(await page.locator('.admin-brand-label').textContent().then(value=>value.trim()), expectedBrand);
       assert.equal(await page.locator('.admin-brand').getAttribute('aria-labelledby'), 'admin-brand-name admin-brand-label');
-      assert.equal(await page.locator('.admin-brand-name').textContent().then(value=>value.trim()), 'ROMANO');
-      assert.equal(await page.locator('.admin-footer-brand strong').textContent().then(value=>value.trim()), 'ROMANO');
-      assert.match(await page.title(), /ROMANO|رومانو/);
+      const expectedWordmark = ['fa','ar'].includes(lang) ? 'رامن' : 'RAMEN';
+      for (const selector of ['.admin-brand-name','.admin-header-brand','.admin-footer-brand strong','.admin-gate-brand-name']) {
+        assert.equal((await page.locator(selector).textContent()).trim(), expectedWordmark, `${lang}: ${selector}`);
+      }
+      assert.ok((await page.title()).startsWith(expectedWordmark + ' | '));
+      assert.ok((await page.locator('meta[name="description"]').getAttribute('content')).includes(expectedWordmark));
       for (const width of [1920,1440,1024,768,430,390,375,360,320]) {
         await page.setViewportSize({width,height:900});
         for (const section of ['dashboard','orders','products','categories','settings','loyalty','connect']) {
