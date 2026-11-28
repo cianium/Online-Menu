@@ -213,11 +213,26 @@ const readyCustomer = async page => {
     await entry.locator('[role=alert]').waitFor({state:'visible'});
     await entry.locator('input[name=phone]').fill('+12025550101');
     await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.getAttribute('data-stage'),'name');
+    assert.equal(await entry.locator('h1').innerText(),'Create your account');
+    assert.equal(await entry.locator('.customer-entry-phone').innerText(),'+12025550101');
+    await entry.locator('input[name=name]').fill(' ');await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.locator('input[name=name]').getAttribute('aria-invalid'),'true');
     await entry.locator('input[name=name]').fill('Sample Customer');await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.getAttribute('data-stage'),'code');
+    assert.equal(await entry.locator('h1').innerText(),'Verify your phone');
+    assert.equal(await entry.locator('input[name=code]').getAttribute('autocomplete'),'one-time-code');
+    for(const lang of ['fa','ar','tr','en']){
+      await entry.locator('select').selectOption(lang);
+      await customer.setViewportSize({width:320,height:568});
+      assert.ok(await entry.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+      assert.ok((await entry.locator('input[name=code]').getAttribute('placeholder')).trim());
+      assert.ok((await entry.locator('button[type=submit]').boundingBox()).height>=49);
+    }
     await entry.locator('input[name=code]').fill('000000');await entry.locator('button[type=submit]').click();
     await entry.locator('[role=alert][data-member-text=badCode]').waitFor({state:'visible'});
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current()),null);
-    await entry.locator('input[name=code]').fill('123456');await entry.locator('button[type=submit]').click();await entry.waitFor({state:'hidden'});
+    await entry.locator('input[name=code]').fill('۱۲۳۴۵۶');await entry.locator('button[type=submit]').click();await entry.waitFor({state:'hidden'});
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current().name),'Sample Customer');
     assert.equal(await customer.evaluate(()=>new URL(location.href).searchParams.has('qr')),false);
     await admin.evaluate(()=>{ROMANO_ADMIN_I18N.setLanguage('en');navigateTo('loyalty');});
