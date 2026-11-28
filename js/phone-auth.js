@@ -100,17 +100,37 @@
   try{available=(await request('/auth/phone/status'))?.enabled===true;if(!available)return;session=await request('/auth/me');document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));if(launch){if(session?.user){removeLogin();if(session.membership)location.assign(adminDestination().href);}else open();}}
   catch{available=false;}
  }
+ let profileLogoutPending=false;
  function renderProfile(host,closePanel){
   if(!available)return false;
-  if(!session?.user){host.append(button('login','feedback-save',()=>{closePanel();open();}));return true;}
-  const language=window.ROMANO_I18N.language;
-  const name=el('strong');name.dir='auto';name.textContent=session.user.displayName||'';
-  const identity=el('section','r27-profile-identity'),copy=el('div');copy.append(name);
-  if(session.user.phone){const phone=el('span');phone.dir='ltr';phone.textContent=session.user.phone;copy.append(phone);}
-  if(session.user.createdAt){const date=new Date(session.user.createdAt);if(Number.isFinite(date.getTime())){const joined=el('small');joined.textContent=({fa:'تاریخ عضویت',en:'Member since',tr:'Üyelik tarihi',ar:'تاريخ العضوية'}[language]||'Member since')+' · '+date.toLocaleDateString(language);copy.append(joined);}}
-  identity.append(copy);host.append(identity);
-  const history=el('p','ramen-contact-note');history.textContent=({fa:'تاریخچه سفارش و پرداخت آنلاین هنوز متصل نیست.',en:'Online order and payment history is not connected yet.',tr:'Çevrimiçi sipariş ve ödeme geçmişi henüz bağlı değil.',ar:'سجل الطلبات والمدفوعات عبر الإنترنت غير متصل بعد.'}[language]);host.append(history);
-  const logout=button('logout','feedback-save',async()=>{logout.disabled=true;try{await request('/auth/logout',{});csrf=null;session=null;closePanel();document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));}catch{logout.disabled=false;const error=label('p','error');error.setAttribute('role','alert');host.append(error);}});host.append(logout);return true;
+  const panels=window.RomanoCustomerPanels,language=window.ROMANO_I18N.language,w=panels.profileWords(language);
+  const current=()=>host.isConnected&&host.closest('dialog')?.open&&menuDataMode==='public';
+  const status=el('p','profile-mode');status.setAttribute('role','status');status.textContent=w.loading;host.append(status);
+  const guest=()=>{host.replaceChildren(button('login','feedback-save',()=>{closePanel();open();}));};
+  async function refresh(){
+   status.textContent=w.loading;const before=session;
+   try{
+    const fresh=await request('/auth/me');
+    if(!current()||session!==before||profileLogoutPending)return;
+    session=fresh;
+    if(!fresh?.user){guest();return;}
+    host.replaceChildren();panels.renderIdentity(host,fresh.user,language);
+    const history=el('p','profile-empty');history.textContent=w.offline;host.append(history);
+    const error=el('p','profile-error');error.setAttribute('role','alert');
+    const logout=button('logout','feedback-save profile-logout',async()=>{
+     if(profileLogoutPending||!current())return;profileLogoutPending=true;logout.disabled=true;error.textContent='';
+     try{await request('/auth/logout',{});csrf=null;session=null;if(current()){host.replaceChildren();closePanel();}document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));}
+     catch{if(current()){logout.disabled=false;error.textContent=w.logoutError;}}
+     finally{profileLogoutPending=false;}
+    });host.append(logout,error);
+   }catch(e){
+    if(!current()||session!==before)return;
+    if(e.status===401||e.status===403){session=null;guest();return;}
+    status.textContent=t('error');const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);
+   }
+  }
+  // The caller attaches the panel before the async response; never expose cached identity while revalidating.
+  refresh();return true;
  }
  document.addEventListener('romano:language-changed',labels);
  window.RomanoPhoneAuth=Object.freeze({boot,open,renderProfile,customer:()=>session?.user&&!session.membership&&session.role!=='admin'?session.user:null});
