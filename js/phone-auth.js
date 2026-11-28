@@ -34,7 +34,7 @@
   opener=document.activeElement;
   dialog=el('dialog','customer-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
   const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img');logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
-  const brandName=el('strong');brandName.textContent='RAMEN';brand.append(logo,brandName);top.append(brand);
+  logo.alt='RAMEN';brand.append(logo);top.append(brand);
   const select=el('select');select.setAttribute('aria-label',t('language'));
   for(const [value,text] of Object.entries({fa:'فارسی',en:'English',tr:'Türkçe',ar:'العربية'})){const option=el('option');option.value=value;option.textContent=text;select.append(option);}
   select.value=window.ROMANO_I18N.language;select.addEventListener('change',()=>window.ROMANO_I18N.setLanguage(select.value,false));top.append(select);
