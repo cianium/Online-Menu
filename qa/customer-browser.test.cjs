@@ -952,6 +952,10 @@ async function ready(p){
     assert.ok((await entry.locator('.customer-entry-top select').getAttribute('aria-label')).trim());
    }
    await entry.locator('select').selectOption('en');
+   const callsBeforeInvalid=calls.length;
+   await entry.locator('input[name=phone]').fill('abc');await submit.click();
+   assert.equal(await entry.locator('input[name=phone]').getAttribute('aria-invalid'),'true');
+   assert.equal(calls.length,callsBeforeInvalid,'invalid phone must not reach API');
    await entry.locator('input[name=phone]').fill(customerPhone);await submit.click();
    const name=entry.locator('input[name=name]');await name.waitFor({state:'visible'});
    assert.equal(await entry.locator('input[name=accessKey]').count(),0);
@@ -959,6 +963,12 @@ async function ready(p){
    await name.fill('QA Customer');await submit.click();
    const code=entry.locator('input[name=code]');await code.waitFor({state:'visible'});
    assert.equal(await entry.getByRole('button',{name:'Resend code'}).isDisabled(),true);
+   assert.match(await entry.locator('.customer-entry-countdown').innerText(),/^\d+:\d{2}$/);
+   assert.equal(await entry.locator('h1').innerText(),'Verify your phone');
+   const beforeInvalidCode=calls.length;
+   await code.fill('abc');await submit.click();
+   assert.equal(await code.getAttribute('aria-invalid'),'true');
+   assert.equal(calls.length,beforeInvalidCode,'malformed OTP must not reach API');
    await code.fill('000000');await submit.click();await entry.getByRole('alert').waitFor({state:'visible'});
    assert.equal(await accounts.size,0);
    await code.fill('۱۲۳۴۵۶');await submit.click();await entry.waitFor({state:'detached'});
