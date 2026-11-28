@@ -383,10 +383,12 @@
       else if(panel==='profile'&&isDemo()&&!window.RomanoCustomerEntry?.current()){window.RomanoCustomerEntry.open(false,()=>{if(window.RomanoCustomerEntry.current())openPanel('profile',document.querySelector('#menu-toggle'));});}
       else if(['chat','profile','feedback','waiter'].includes(panel))openPanel(panel,document.querySelector('#menu-toggle'));
     });
-    dialog.addEventListener('close',()=>{panelRevision++;window.RamenOverlayHistory.leave('contact');document.body.classList.remove('ramen-contact-open');trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');window.RomanoCustomerChat?.suspend();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});origin=null;activePanel=null;});
-    document.addEventListener('romano:language-changed',()=>{if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);else close();updateLabel();});
+    dialog.addEventListener('close',()=>{panelRevision++;window.RamenOverlayHistory.leave('contact');document.body.classList.remove('ramen-contact-open');trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');window.RomanoCustomerChat?.suspend();if(!dialog.open&&activePanel==='profile')dialog.replaceChildren();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});origin=null;activePanel=null;});
+    document.addEventListener('romano:language-changed',()=>{if(dialog.open&&['chat','profile'].includes(activePanel))openPanel(activePanel,origin,true);else close();updateLabel();});
     document.addEventListener('romano:connect-session-changed',()=>{window.RomanoCustomerChat?.clear();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);});
-    document.addEventListener('romano:demo-membership-changed',()=>{const next=profileId();if(next===connectProfile)return;connectProfile=next;connectAssets.forgetGuest();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);});
+    document.addEventListener('romano:demo-membership-changed',()=>{const next=profileId();if(next===connectProfile)return;connectProfile=next;connectAssets.forgetGuest();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);if(dialog.open&&activePanel==='profile')close();});
+    document.addEventListener('romano:customer-auth-changed',()=>{if(dialog.open&&activePanel==='profile')close();});
+    window.addEventListener('storage',event=>{if(dialog.open&&activePanel==='profile'&&isDemo()&&[null,window.RomanoDemoMembers.key,window.RomanoDemoMembers.settingsKey].includes(event.key))openPanel('profile',origin,true);});
     let lastPanelMode=typeof menuDataMode==='undefined'?'loading':menuDataMode;
     window.addEventListener('romano:data-updated',()=>{
       const mode=typeof menuDataMode==='undefined'?'loading':menuDataMode;
@@ -394,6 +396,7 @@
         lastPanelMode=mode;
         window.RomanoCustomerChat?.clear();
         if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);
+        if(dialog.open&&activePanel==='profile')close();
       }
     });
     updateLabel();
