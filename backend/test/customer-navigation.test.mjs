@@ -43,7 +43,8 @@ test('Bottom navigation has the requested physical DOM order and contact remains
  assert.match(js,/document\.createElement\('dialog'\)/);assert.match(js,/dialog\.showModal\(\)/);
  const panels=read('js/customer-panels.js');
  assert.match(js,/panels\.render\(\{panel,content,element,demo,mode,/);
- assert.match(js,/\["demo","public","offline"\]\.includes\(menuDataMode\)/);
+ assert.match(read('js/app.js'),/\["demo","public","offline"\]\.includes\(menuDataMode\)/);
+ assert.match(js,/return restaurantDialDestination\(restaurantConfig\?\.phone\)/);
  assert.match(panels,/if\(demo&&panel!==/);
  assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/--ui-touch:44px/);
 });
@@ -62,7 +63,7 @@ test('Admin header preserves navigation hooks and moves logout outside the heade
 test('Catalog disclosures and sticky layout retain accessible controls, horizontal category navigation and cache registration',()=>{
  const js=read('js/menu-experience.js'),css=read('css/catalog-browse.css'),html=read('index.html'),sw=read('sw.js');
  for(const name of ['search','filter']) {
-   if(name==="search"){assert.match(js,/search\.id = 'menu-search-toggle'/);assert.match(js,/search\.setAttribute\('aria-expanded','false'\)/);assert.match(js,/search\.setAttribute\('aria-controls','menu-search-panel'\)/);assert.match(js,/controls\.querySelector\('\.menu-icon-actions'\)\.append\(search\)/);}
+   if(name==="search"){assert.match(js,/search\.id = 'menu-search-toggle'/);assert.match(js,/search\.setAttribute\('aria-expanded','false'\)/);assert.match(js,/search\.setAttribute\('aria-controls','menu-search-panel'\)/);assert.match(js,/header\.querySelector\('#romano-language-toggle'\)\.after\(search\)/);}
    else assert.match(js,new RegExp('id="menu-'+name+'-toggle" aria-expanded="false" aria-controls="menu-'+name+'-panel"'));
    assert.match(js,new RegExp('id="menu-'+name+'-panel" class="browse-panel" hidden'));
  }
@@ -161,12 +162,16 @@ test('Product modal records explicit opener and restores a refreshed card by pro
 });
 
 
-test('Commerce enhances freshly rendered cards synchronously and preserves focus when wrapping details',()=>{
- const js=read('js/commerce.js');
+test('Commerce enhances rendered cards synchronously without moving their accessible preview controls',()=>{
+ const js=read('js/commerce.js'), app=read('js/app.js');
  assert.match(js,/document\.addEventListener\("romano:catalog-rendered", enhanceProducts\)/);
  assert.match(js,/document\.addEventListener\("romano:product-opened", enhanceProducts\)/);
  assert.doesNotMatch(js,/setTimeout\(enhanceProducts/);
- assert.match(js,/restoreDetailsFocus && !details\.closest\("\[inert\]"\)/);
+ const enhance=js.slice(js.indexOf('function enhanceProducts()'),js.indexOf('const modalContent',js.indexOf('function enhanceProducts()')));
+ assert.match(enhance,/actions\.append\(button\);body\.append\(actions\)/);
+ assert.doesNotMatch(enhance,/product-detail-trigger|product-card-button/);
+ assert.match(app,/event\.target\.closest\("button,a,input,select,textarea,label"\)/);
+ assert.match(app,/openProductModal\(product\.id,button\)/);
 });
 
 test('RAMEN customer presentation maps legacy brand text without changing persisted data',async()=>{

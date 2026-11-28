@@ -226,15 +226,7 @@
     }
     return {table:window.ROMANO_I18N.displayBrand(tableSession?.table?.name || tableSession?.table?.code || ""),code:""};
   }
-  function restaurantDialUrl(){
-    const raw=String(restaurantConfig?.phone||"").trim();
-    if(!/^[+\d\s().-]{5,25}$/.test(raw))return "";
-    const number=raw.replace(/[^+\d]/g,"");
-    // The bundled fictitious number must never launch a call.
-    if(!/^\+?[1-9]\d{6,14}$/.test(number)&&!/^0\d{7,14}$/.test(number))return "";
-    if(isDemo()&&/^(?:\+98|0)31[0]+$/.test(number))return "";
-    return ["demo","public","offline"].includes(menuDataMode)?"tel:"+number:"";
-  }
+  function restaurantDialUrl(){return restaurantDialDestination(restaurantConfig?.phone);}
   function dialRestaurant(){
     const url=restaurantDialUrl();if(url)location.href=url;
     else announce((contactWords[lang()]||contactWords.fa).missing);
@@ -705,20 +697,10 @@
       button.type = "button";
       button.className = "commerce-card-add";
       button.textContent = `+ ${t("add")}`;
+      button.setAttribute("aria-label",t("add")+" — "+card.querySelector(".product-name").textContent.trim());
       button.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); add(card.dataset.productId); });
-      const details = card.querySelector(".product-card-button");
-      const body = card.querySelector(".product-body");
-      if (details && body) {
-        const actions = document.createElement("div");
-        actions.className = "commerce-card-actions";
-        const restoreDetailsFocus = document.activeElement === details;
-        details.before(actions);
-        actions.append(details, button);
-        // Moving a focused node between parents can reset focus in Chromium.
-        if (restoreDetailsFocus && !details.closest("[inert]")) details.focus({preventScroll:true});
-      } else {
-        body?.append(button);
-      }
+      const body=card.querySelector(".product-body");
+      if(body){const actions=document.createElement("div");actions.className="commerce-card-actions";actions.append(button);body.append(actions);}
     });
     const modalContent = document.querySelector(".product-modal .modal-content");
     let modalAdd = modalContent?.querySelector(".commerce-modal-add");

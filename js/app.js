@@ -639,48 +639,24 @@ function renderRestaurantInformation() {
     );
 
 
-    DOM.restaurantPhone.forEach(
-        element => {
-
-            const phone =
-                restaurantConfig.phone || "";
-
-
-            element.textContent =
-                phone;
-
-            element.removeAttribute("href");
-
-            if (["public", "offline"].includes(menuDataMode) && /^\+?[\d\s().-]{5,25}$/.test(phone)) {
-                element.href =
-                    `tel:${phone.replace(/[^+\d]/g, "")}`;
-            }
-
-        }
-    );
-
-
-    DOM.restaurantInstagram.forEach(
-        element => {
-
-            const instagram =
-                getSafeExternalUrl(restaurantConfig.instagram);
-
-            element.removeAttribute("href");
-            element.removeAttribute("target");
-            element.removeAttribute("rel");
-
-            if (instagram && ["public", "offline"].includes(menuDataMode)) {
-                element.href =
-                    instagram;
-                element.target =
-                    "_blank";
-                element.rel =
-                    "noopener noreferrer";
-            }
-
-        }
-    );
+    DOM.restaurantPhone.forEach(element=>{
+        const phone=String(restaurantConfig.phone||"").trim();
+        element.textContent=phone;
+        element.removeAttribute("href");
+        const number=restaurantDialDestination(phone);
+        if(number)element.href=number;
+        const row=element.closest(".footer-contact-row");if(row)row.hidden=!phone;
+    });
+    DOM.restaurantAddress.forEach(element=>{const row=element.closest(".footer-contact-row");if(row)row.hidden=!element.textContent.trim();});
+    DOM.restaurantInstagram.forEach(element=>{
+        const instagram=/^https?:\/\//i.test(String(restaurantConfig.instagram||"").trim())?getSafeExternalUrl(restaurantConfig.instagram):"";
+        element.removeAttribute("href");
+        element.removeAttribute("target");element.removeAttribute("rel");
+        if(instagram&&["demo","public","offline"].includes(menuDataMode)){element.href=instagram;element.target="_blank";element.rel="noopener noreferrer";}
+        const social=element.closest(".footer-social");if(social)social.hidden=!element.hasAttribute("href");
+    });
+    const contact=document.querySelector(".footer-contact");
+    if(contact)contact.hidden=[...contact.querySelectorAll(".footer-contact-row")].every(row=>row.hidden);
 
 }
 
@@ -688,6 +664,12 @@ function renderRestaurantInformation() {
 /* =========================================================
    08. CATEGORIES
 ========================================================= */
+
+function restaurantDialDestination(raw){
+    const value=String(raw||"").trim(),number=value.replace(/[^+\d]/g,"");
+    if(!/^[+\d\s().-]{5,25}$/.test(value)||!/^\+?[0-9]{7,15}$/.test(number)||/^(?:\+98|0)31[0]+$/.test(number))return "";
+    return ["demo","public","offline"].includes(menuDataMode)?"tel:"+number:"";
+}
 
 function renderCategories() {
 
@@ -1398,9 +1380,7 @@ function createProductCard(product) {
 
 
             <div class="product-heading-row">
-                <h3 class="product-name">
-                    ${escapeHTML(product.name)}
-                </h3>
+                <h3 class="product-name"><button class="product-detail-trigger" type="button" aria-label="${escapeAttribute(`${detailsLabel} — ${product.name}`)}">${escapeHTML(product.name)}</button></h3>
 
 
                 ${price}
@@ -1412,17 +1392,6 @@ function createProductCard(product) {
             </p>
 
 
-            <button
-                class="product-card-button"
-                type="button"
-                aria-label="${escapeAttribute(`${detailsLabel} — ${product.name}`)}"
-            >
-                <span>${escapeHTML(detailsLabel)}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d="m9 18 6-6-6-6" />
-                </svg>
-            </button>
-
         </div>
 
     `;
@@ -1430,7 +1399,7 @@ function createProductCard(product) {
 
     const button =
         article.querySelector(
-            ".product-card-button"
+            ".product-detail-trigger"
         );
 
 
@@ -1450,6 +1419,11 @@ function createProductCard(product) {
     );
 
 
+    article.addEventListener("click",event=>{
+        if(event.defaultPrevented||event.target.closest("button,a,input,select,textarea,label"))return;
+        if(window.getSelection()?.toString())return;
+        openProductModal(product.id,button);
+    });
     return article;
 
 }
@@ -1576,7 +1550,7 @@ function openProductModal(productId, opener = null) {
         // Keep the originating surface and product identity even if localization or
         // catalog refresh replaces the original card while the dialog is open.
         const origin = productModalPreviousFocus;
-        productModalReturnTarget = origin?.matches(".product-card-button, [data-signature-product]")
+        productModalReturnTarget = origin?.matches(".product-detail-trigger, [data-signature-product]")
             ? { id: String(product.id), surface: origin.closest("#featured") ? "featured" : "menu", signature: origin.matches("[data-signature-product]") }
             : null;
     }
@@ -1700,7 +1674,7 @@ function closeProductModal() {
         const id = CSS.escape(returnTarget.id);
         const selector = returnTarget.signature
             ? `[data-signature-product="${id}"]`
-            : `.product-card[data-product-id="${id}"] .product-card-button`;
+            : `.product-card[data-product-id="${id}"] .product-detail-trigger`;
         if (focus(surface?.querySelector(selector))) return;
     }
     // If a product disappears during a refresh, return to a stable menu landmark.

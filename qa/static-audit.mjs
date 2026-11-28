@@ -152,7 +152,7 @@ check(read("supabase/functions/romano-order/index.ts").includes("HttpOnly; Secur
 check(vercel.rewrites?.some(rule => rule.source === "/api/v1/payments/:path*" && rule.destination.includes("/romano-payment/")), "Vercel payment API rewrite is missing.");
 check(read("supabase/functions/romano-payment/index.ts").includes("/pg/v4/payment/verify.json"), "ZarinPal server-side verification is missing.");
 check(read("admin/index.html").includes('id="page-orders"'), "Operations/KDS page is missing.");
-check(read("js/app.js").includes('const detailsLabel = window.ROMANO_I18N.ui("signatureButton")') && read("js/app.js").includes('<span>${escapeHTML(detailsLabel)}</span>'), "Product cards are missing their visible localized CTA.");
+check(read("js/app.js").includes('class="product-detail-trigger"') && read("js/app.js").includes('const detailsLabel = window.ROMANO_I18N.ui("signatureButton")') && !read("js/app.js").includes('class="product-card-button"') && read("js/commerce.js").includes('button.className = "commerce-card-add"') && read("js/commerce.js").includes('button.textContent = `+ ${t("add")}`'), "Product cards require a localized purchase CTA and accessible title preview, not a separate details CTA.");
 
 
 check(adminFunction.includes("romano_is_auth_session_active") && adminFunction.includes("sessionIdFromJwt"), "Admin protected routes must validate JWT session_id against auth.sessions.");

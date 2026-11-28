@@ -43,15 +43,15 @@ body:not(.modal-open):not(.commerce-open):not(.ramen-contact-open) { overflow-x:
 :is(#menu,#featured) .product-name { font-family:inherit; font-size:clamp(15px,1.4vw,19px); line-height:1.45; min-height:2.9em; margin:0; text-shadow:none; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 :is(#menu,#featured) .product-description { font-size:12px; line-height:1.6; min-height:3.2em; margin:0 0 4px; color:#c9c1b5; text-shadow:none; }
 :is(#menu,#featured) .product-price { font-size:14px; line-height:1.5; color:#edca91; text-shadow:none; margin:0; overflow-wrap:anywhere; }
-:is(#menu,#featured) .product-card-button,:is(#menu,#featured) .commerce-card-actions .product-card-button { position:static; inset:auto; z-index:auto; display:flex; align-items:center; justify-content:center; gap:4px; width:100%; cursor:pointer; background:#211d17; color:#f0d19e; border:1px solid #c9a46a55; padding:7px; font-size:12px; min-height:44px; height:auto; margin-top:auto; }
-:is(#menu,#featured) .product-card-button svg { flex:none; width:12px; height:12px; }
-:is(#menu,#featured) .commerce-card-actions { margin-top:auto; gap:6px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+
+
+:is(#menu,#featured) .commerce-card-actions { margin-top:auto; gap:6px; grid-template-columns:minmax(0,1fr); }
 :is(#menu,#featured) .commerce-card-actions .commerce-card-add { min-height:44px; font-size:12px; padding:6px; }
 :is(#menu,#featured) .product-badge { display:block; font-size:10px; top:8px; inset-inline-start:8px; max-width:calc(100% - 65px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 :is(#menu,#featured) .menu-favorite { inset-block-start:7px; inset-inline-end:7px; width:44px; height:44px; }
 :is(#menu,#featured) .menu-favorite[aria-pressed="true"] svg { animation:browse-heart 220ms ease-out; }
 @keyframes browse-heart { 50% { transform:scale(1.15); } }
-:is(#menu,#featured) :is(.product-card-button,.commerce-card-add,.menu-favorite):active { transform:scale(.97); }
+:is(#menu,#featured) :is(.commerce-card-add,.menu-favorite):active { transform:scale(.97); }
 .menu-icon-actions button:active svg { transform:scale(.97); }
 @media (max-width:767px) {
   #menu .menu-browser { padding:6px 12px 3px; }
