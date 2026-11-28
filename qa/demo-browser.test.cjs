@@ -280,16 +280,35 @@ const readyCustomer = async page => {
       assert.equal(await profileDialog.getByText('Loading…',{exact:true}).isVisible(),true);
     } finally {releasePanel();}
     await profileDialog.locator('[data-panel-state="ready"]').waitFor({state:'visible'});
-    const historyHeading=profileDialog.getByRole('heading',{name:'Sample order history',exact:true});
+    const historyHeading=profileDialog.getByRole('heading',{name:'Order history',exact:true});
     await historyHeading.waitFor({state:'visible'});
     assert.equal(await profileDialog.locator('article.ramen-contact-item').count(),1);
     assert.equal(await profileDialog.locator('.r27-profile-identity strong').textContent(),'Sample Customer');
-    assert.equal(await profileDialog.locator('.r27-profile-identity span[dir=ltr]').textContent(),'+12025550101');
+    const profilePhone=profileDialog.locator('.profile-phone'),reveal=profileDialog.locator('.profile-phone-toggle');
+    assert.notEqual(await profilePhone.textContent(),'+12025550101');
+    await reveal.click();assert.equal(await profilePhone.textContent(),'+12025550101');
+    await reveal.click();assert.notEqual(await profilePhone.textContent(),'+12025550101');
+    const orderDetail=profileDialog.locator('.profile-order-details');
+    assert.equal(await orderDetail.getAttribute('open'),null);
+    await orderDetail.locator('summary').click();
+    assert.equal(await orderDetail.locator('.profile-order-line').count(),1);
+    assert.equal(await orderDetail.locator('.profile-order-line').isVisible(),true);
+    for(const locale of ['fa','ar','tr','en']){
+      await customer.evaluate(l=>ROMANO_I18N.setLanguage(l,false),locale);
+      await customer.setViewportSize({width:320,height:568});
+      assert.equal(await profileDialog.isVisible(),true);
+      assert.ok(await profileDialog.locator('.ramen-contact-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      assert.equal(await profileDialog.locator('.profile-phone-toggle').getAttribute('aria-pressed'),'false');
+      assert.ok((await profileDialog.locator('.profile-logout').boundingBox()).height>=44);
+    }
+    await customer.setViewportSize({width:390,height:844});
     assert.equal(await profileDialog.getByRole('heading',{name:'Payments',exact:true}).count(),1);
     assert.equal(await profileDialog.getByRole('heading',{name:'Discounts',exact:true}).count(),1);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current().orders.length),1);
     await customer.unroute(panelPattern);
     await profileDialog.getByRole('button',{name:'Sign out of sample profile'}).click();
+    await profileDialog.waitFor({state:'hidden'});
+    assert.equal(await profileDialog.locator('.r27-profile-identity').count(),0);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current()),null);
     await customer.locator('#menu-toggle').click();
     await customer.locator('[data-nav-panel=profile]').click();
