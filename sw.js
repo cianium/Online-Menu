@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r28-auth-polish`;
+const CACHE_NAME = `${menuCachePrefix}r28-profile-polish`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
