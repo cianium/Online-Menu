@@ -1569,6 +1569,9 @@ function openProductModal(productId, opener = null) {
 
     const opening = !DOM.productModal.classList.contains("is-open");
     if (opening) {
+        const scroll = DOM.productModal.querySelector(".modal-scroll");
+        if (scroll) scroll.scrollTop = 0;
+        if (DOM.modalDescription?.parentElement) DOM.modalDescription.parentElement.scrollTop = 0;
         productModalPreviousHash = location.hash.startsWith("#product-") ? "#menu" : location.hash;
         productModalPreviousFocus = opener instanceof HTMLElement
             ? opener
@@ -1581,7 +1584,7 @@ function openProductModal(productId, opener = null) {
             : null;
     }
 
-    // Public UI state for progressive enhancements (share/deep-link).
+    // Public UI state for cart, favorites and deep-link navigation.
     // The core modal remains the single owner of product selection.
     window.RomanoActiveProduct = product;
 
@@ -1663,7 +1666,7 @@ function openProductModal(productId, opener = null) {
         url:`${location.pathname}${location.search}#product-${encodeURIComponent(product.id)}`,
         baseUrl:`${location.pathname}${location.search}${productModalPreviousHash}`
     });
-    document.dispatchEvent(new CustomEvent("romano:product-opened", { detail: { id: product.id } }));
+    document.dispatchEvent(new CustomEvent("romano:product-opened", { detail: { id: product.id, opening } }));
     // Focus only after all synchronous overlay changes, and never steal focus on a content refresh.
     if (opening || !DOM.productModal.contains(document.activeElement)) DOM.modalClose?.focus({preventScroll:true});
 
@@ -2546,7 +2549,6 @@ window.addEventListener("storage", event => {
         initMenuSearch();
         initCategoryRail();
         initBackToTop();
-        initModalEnhancements();
         initDeepLinkProduct();
     });
 
@@ -2648,123 +2650,6 @@ window.addEventListener("storage", event => {
         openFromHash();
     }
 
-    function initModalEnhancements() {
-        const modal = document.querySelector(".product-modal");
-        const content = modal?.querySelector(".modal-content");
-        if (!modal || !content || document.querySelector(".rv4-modal-actions")) return;
-        const actions = document.createElement("div");
-        actions.className = "rv4-modal-actions";
-        actions.innerHTML = `
-            <button class="rv4-modal-action" type="button" data-rv4-share></button>
-            <button class="rv4-modal-action" type="button" data-rv4-copy></button>
-        `;
-        content.appendChild(actions);
-
-        // Labels are written from the current language, and rewritten whenever it changes
-        // (the buttons are created once, so they must not capture the language at creation time).
-        const labelShare = actions.querySelector("[data-rv4-share]");
-        const labelCopy = actions.querySelector("[data-rv4-copy]");
-        const applyActionLabels = () => {
-            labelShare.setAttribute("aria-label",window.ROMANO_I18N?.ui?.("share") || "اشتراک‌گذاری");
-            labelCopy.setAttribute("aria-label",window.ROMANO_I18N?.ui?.("copyLink") || "کپی لینک");
-            labelShare.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 12 10-6M7 12l10 6"/><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/></svg>';
-            labelCopy.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
-        };
-        applyActionLabels();
-        document.addEventListener("romano:language-changed", applyActionLabels);
-        const getActiveProduct = () => {
-            const product = window.RomanoActiveProduct;
-            return product && product.id ? product : null;
-        };
-        const productUrl = product => {
-            const url = new URL(location.href);
-            // A product link is public; never forward table/session or payment callback data.
-            const context = new URLSearchParams();
-            for (const key of ["restaurant"]) {
-                const value = url.searchParams.get(key);
-                if (value) context.set(key, value);
-            }
-            url.search = context.toString();
-            url.hash = `product-${encodeURIComponent(product.id)}`;
-            return url.href;
-        };
-
-        // The core modal is the single source of truth. Do not cache the
-        // selected product here: direct card clicks can bypass this wrapper.
-        const originalOpen = window.openProductModal || (typeof openProductModal === "function" ? openProductModal : null);
-        if (originalOpen && !window.__romanoRv4OpenWrapped) {
-            window.openProductModal = (...args) => originalOpen(...args);
-            window.__romanoRv4OpenWrapped = true;
-        }
-
-        actions.querySelector("[data-rv4-share]").addEventListener("click", async () => {
-            const product = getActiveProduct();
-            if (!product) return;
-            const shareData = { title: `RAMEN | ${product.name}`, text: product.description || product.name, url: productUrl(product) };
-            if (typeof navigator.share === "function") {
-                try { await navigator.share(shareData); return; }
-                catch (error) { if (error?.name === "AbortError") return; }
-            }
-            await copyProductLink(product, shareData.url);
-        });
-        actions.querySelector("[data-rv4-copy]").addEventListener("click", async () => {
-            const product = getActiveProduct();
-            if (!product) return;
-            await copyProductLink(product, productUrl(product));
-        });
-
-        let copyTimer;
-        const copyFailure = {fa:"کپی نشد؛ دوباره تلاش کنید", ar:"تعذر النسخ؛ حاول مجددًا", en:"Copy failed; try again", tr:"Kopyalanamadı; tekrar deneyin"};
-        const status = document.createElement("span");
-        status.className = "sr-only";
-        status.setAttribute("role", "status");
-        status.setAttribute("aria-live", "polite");
-        actions.appendChild(status);
-        const resetCopyFeedback = () => {
-            clearTimeout(copyTimer);
-            status.textContent = "";
-            applyActionLabels();
-        };
-        document.addEventListener("romano:product-opened", resetCopyFeedback);
-        document.addEventListener("romano:language-changed", resetCopyFeedback);
-
-        async function copyProductLink(product, url) {
-            const copied = await copyText(url);
-            if (getActiveProduct()?.id !== product.id) return;
-            clearTimeout(copyTimer);
-            const language = window.ROMANO_I18N.language;
-            const message = copied ? window.ROMANO_I18N.ui("copied") : copyFailure[language] || copyFailure.en;
-            status.textContent = message;
-            labelCopy.setAttribute("aria-label",message);
-            copyTimer = setTimeout(resetCopyFeedback, 2200);
-        }
-
-        async function copyText(text) {
-            if (navigator.clipboard?.writeText) {
-                try { await navigator.clipboard.writeText(text); return true; }
-                catch (_) { /* Clipboard may be denied; try the local fallback. */ }
-            }
-            const previous = document.activeElement;
-            const helper = document.createElement("textarea");
-            helper.value = text;
-            helper.setAttribute("readonly", "");
-            helper.tabIndex = -1;
-            helper.style.position = "fixed";
-            helper.style.opacity = "0";
-            try {
-                content.appendChild(helper);
-                helper.focus({preventScroll:true});
-                helper.select();
-                return Boolean(document.execCommand("copy"));
-            } catch (_) { return false; }
-            finally {
-                helper.remove();
-                if (previous?.isConnected && !previous.closest("[inert]")) previous.focus({preventScroll:true});
-            }
-        }
-
-
-    }
 
 })();
 
