@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r28-product-details`;
+const CACHE_NAME = `${menuCachePrefix}r28-chat-polish`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
