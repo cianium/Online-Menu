@@ -13,7 +13,7 @@
     const enabled=demo && Boolean(context.code) && Boolean(navigator.locks?.request);
     const model=window.RomanoDemoMembers;
     const key= model.requestPrefix+context.code;
-    const status=element("p",enabled?h("local"):demo&&!context.code?h("selectTable")+" "+h("local"):demo?panelText().storageError:h("unconnected"),"hp-service-notice");
+    const status=element("p",enabled?h("local"):demo&&!context.code?(compact?chat.words(lang()).tableRequired:h("selectTable")+" "+h("local")):demo?panelText().storageError:h("unconnected"),"hp-service-notice");
     const grid=element("div",null,"hp-service-grid");
     if(compact){grid.tabIndex=0;grid.setAttribute("role","group");grid.setAttribute("aria-label",h("quick"));}
     const live=element("p",null,"hp-service-live");live.setAttribute("role","status");
@@ -26,7 +26,7 @@
       const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("class","hp-service-icon");icon.setAttribute("aria-hidden","true");icon.setAttribute("focusable","false");
       const stroke=document.createElementNS("http://www.w3.org/2000/svg","path");stroke.setAttribute("d",icons[kind]);icon.append(stroke);
       const label=element("strong",h(kind));const detail=element("span",null,"hp-service-detail");
-      if(!compact)button.append(icon);button.append(label,detail);
+      button.append(icon,label,detail);
       let displayed=null,inFlight=false;
       function refresh() {
         const values=readRequests();displayed=values?.[kind]??null;
@@ -46,7 +46,7 @@
             if(!panelActive()||!section.isConnected||!isDemo()||guestContext().code!==context.code)throw Error("HP_TABLE");
             return model.setRequest(localStorage,context.code,kind,next,before,expectedId);
           });
-          live.textContent=h(kind)+" — "+h(next?"request":"cancel")+" · "+h("local");
+          live.textContent=h(kind)+" — "+h(next?"request":"cancel")+(compact?"":" · "+h("local"));
         }catch{live.textContent=panelText().storageError;}
         finally{inFlight=false;section.dispatchEvent(new Event("hp-request-updated"));}
       });
@@ -63,7 +63,7 @@
       if(panel==='chat'&&chat){
         let branchId=null;
         if(demo){try{window.RomanoDemoBranches?.context();branchId='primary';}catch{/* invalid demo branch */}}
-        chat.render(content,{language:lang(),mode,branchId,tableCode:guestContext().code,profileId:profileId(),context:contextLabel(),brand:document.querySelector('[data-restaurant-brand]')?.textContent.trim(),onServices:host=>guestServices(host,element,demo,requestKinds,true),phoneUrl:restaurantDialUrl()});
+        chat.render(content,{language:lang(),mode,branchId,tableCode:guestContext().code,profileId:profileId(),context:contextLabel(),brand:document.querySelector('[data-restaurant-brand]')?.textContent.trim(),onServices:host=>{if(demo)guestServices(host,element,demo,["waiter"],true);},phoneUrl:restaurantDialUrl()});
       }else{
       if(panel==='waiter')guestServices(content,element,demo,['waiter']);
       if(demo&&panel!=='profile'&&panel!=='waiter')content.append(element('p',words.demo,'ramen-contact-note'));
