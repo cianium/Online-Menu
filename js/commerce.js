@@ -696,7 +696,8 @@
     document.querySelector("#commerce-checkout").hidden = count() === 0;
   }
 
-  function enhanceProducts() {
+  function enhanceProducts(event) {
+    if(event?.type==="romano:product-opened"&&event.detail?.opening)modalSelection=1;
     document.querySelectorAll(".product-card[data-product-id]").forEach((card) => {
       if (card.querySelector(".commerce-card-add")) return;
       const item = product(card.dataset.productId);
@@ -966,7 +967,7 @@
     // the opener after the product dialog has already restored keyboard focus.
     document.addEventListener("visibilitychange", () => { if (!document.hidden && pollTimer) pollOrder(); });
     document.addEventListener("romano:catalog-rendered", enhanceProducts);
-    document.addEventListener("romano:product-opened", event => { if(event.detail?.opening)modalSelection=1; enhanceProducts(); });
+    document.addEventListener("romano:product-opened", enhanceProducts);
     window.addEventListener("romano:data-updated", () => { reconcileCart(); enhanceProducts(); render();renderHeroRating(); });
     document.addEventListener("romano:demo-membership-changed",render);
     document.addEventListener("romano:customer-auth-changed",render);
