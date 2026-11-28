@@ -852,26 +852,6 @@ body.modal-open .rv4-back-top {
   color: var(--romano-gold-light);
   font-size: 14px;
 }
-.rv4-modal-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 22px;
-  padding-top: 16px;
-  border-top: 1px solid var(--romano-line);
-}
-.rv4-modal-action {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--romano-line);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.018);
-  color: var(--romano-ink);
-}
-.rv4-modal-action:hover {
-  border-color: rgba(201, 164, 106, 0.25);
-}
-
 /* ---------------------------------------------------------
    11. STORY + CONTACT + FOOTER
 --------------------------------------------------------- */
@@ -1487,7 +1467,6 @@ body.modal-open .rv4-back-top {
 .rv4-result,
 .rv4-search-shell input,
 .rv4-category-rail a,
-.rv4-modal-action,
 .romano-contact-action,
 .products-scroll-btn,
 .product-modal .modal-container {
@@ -1518,7 +1497,6 @@ body.modal-open .rv4-back-top {
 .rv4-result,
 .rv4-search-shell input,
 .rv4-category-rail a,
-.rv4-modal-action,
 .romano-contact-action {
   box-shadow: none;
 }
