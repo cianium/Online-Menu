@@ -415,60 +415,59 @@ async function ready(p){
    assert.equal(await p.locator('.product-modal').getAttribute('aria-hidden'),'true');
   }
  });
- await check('Product share excludes table and payment context in all four languages',async()=>{
+ await check('Product details show only purchase and favorite actions in four languages at mobile and desktop widths',async()=>{
+  const modal=p.locator('#product-modal'),expected={fa:'افزودن به سبد خرید',ar:'أضف إلى السلة',en:'Add to cart',tr:'Sepete ekle'};
   for(const lang of ['fa','ar','en','tr']){
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
-   const original=await p.evaluate(()=>{
-    const original=location.href;
-    const url=new URL(original);
-    for(const [key,value] of Object.entries({restaurant:'sample',demoBranch:'sample-branch',demoTable:'A1',qr:'sample-private-token',payment:'ok',order:'sample-order',ref:'sample-ref',extra:'sample-extra'}))url.searchParams.set(key,value);
-    history.replaceState(history.state,'',url.href);
-    Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__qaShare=data}});
-    window.__qaShare=null;
-    return original;
-   });
-   try{
-    await p.locator('[data-rv4-share]').click();
-    await p.waitForFunction(()=>Boolean(window.__qaShare));
-    const share=await p.evaluate(()=>window.__qaShare);
-    const url=new URL(share.url);
-    assert.deepEqual([...url.searchParams.keys()],['restaurant']);
-    assert.equal(url.searchParams.get('restaurant'),'sample');
-    assert.equal(url.searchParams.has('demoBranch'),false);
-    assert.match(url.hash,/^#product-/);
-   }finally{
-    await p.evaluate(original=>{history.replaceState(history.state,'',original);delete navigator.share;delete window.__qaShare;},original);
+   for(const width of [320,390,1440]){
+    await p.setViewportSize({width,height:width===320?568:844});
+    await cards.first().locator('.product-card-button').click();
+    await modal.waitFor({state:'visible'});
+    const purchase=modal.locator('.modal-purchase'),qty=purchase.locator('.modal-cart-quantity'),add=purchase.locator('.commerce-modal-add');
+    assert.equal(await modal.locator('[data-rv4-share],[data-rv4-copy],.rv4-modal-actions').count(),0);
+    assert.equal(await purchase.locator('[data-favorite-product]').count(),1);
+    assert.equal(await add.locator('.modal-add-label').textContent(),expected[lang]);
+    assert.equal(await qty.locator('button').first().isDisabled(),true);
+    const one=await add.locator('.modal-add-total').textContent();
+    await qty.locator('button').last().click();
+    assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(2)));
+    assert.notEqual(await add.locator('.modal-add-total').textContent(),one);
+    assert.equal(await p.locator('.ramen-bottom-cart-count').isHidden(),true);
+    await qty.locator('button').first().click();
+    assert.equal(await add.locator('.modal-add-total').textContent(),one);
+    const g=await modal.evaluate(el=>{const rect=n=>{const r=n.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right}};const q=el.querySelector('.modal-cart-quantity');return {panel:rect(el.querySelector('.modal-container')),qty:rect(q),cta:rect(el.querySelector('.commerce-modal-add')),controls:[...q.querySelectorAll('button')].map(rect),viewport:{w:innerWidth,h:innerHeight}}});
+    assert.ok(g.qty.width<=140&&g.controls.every(x=>atLeastCssPixels(x.width,44)&&atLeastCssPixels(x.height,44)),JSON.stringify(g));
+    assert.ok(g.cta.top>=g.panel.top-1&&g.cta.bottom<=g.viewport.h+1&&g.cta.left>=-1&&g.cta.right<=g.viewport.w+1,JSON.stringify(g));
+    await p.screenshot({path:path.join(out,'r28-product-detail-'+lang+'-'+width+'.png')});
     await p.keyboard.press('Escape');
+    await modal.waitFor({state:'hidden'});
    }
   }
+  await p.setViewportSize({width:390,height:844});
+  await p.evaluate(()=>ROMANO_I18N.setLanguage('fa',false));
  });
- await check('Copy product link falls back safely and gives localized feedback',async()=>{
-  const failure={fa:'کپی نشد؛ دوباره تلاش کنید',ar:'تعذر النسخ؛ حاول مجددًا',en:'Copy failed; try again',tr:'Kopyalanamadı; tekrar deneyin'};
-  for(const lang of ['fa','ar','en','tr']){
-   await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
-   await p.evaluate(()=>{
-    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});
-    document.execCommand=()=>{window.__qaCopied=document.activeElement.value;return true;};
-   });
-   try{
-    const copy=p.locator('[data-rv4-copy]');
-    await copy.click();
-    await p.waitForFunction(()=>Boolean(window.__qaCopied));
-    assert.match(await p.evaluate(()=>window.__qaCopied),/#product-/);
-    await p.waitForFunction(()=>document.querySelector('[data-rv4-copy]').getAttribute('aria-label')===ROMANO_I18N.ui('copied'));
-    assert.equal(await copy.evaluate(n=>document.activeElement===n),true);
-    assert.equal(await p.locator('#product-modal textarea[readonly]').count(),0);
-    await p.evaluate(()=>{document.execCommand=()=>{throw Error('unavailable')};});
-    await copy.click();
-    await p.waitForFunction(message=>document.querySelector('[data-rv4-copy]').getAttribute('aria-label')===message,failure[lang]);
-    assert.equal(await p.locator('#product-modal textarea[readonly]').count(),0);
-   }finally{
-    await p.evaluate(()=>{delete navigator.clipboard;delete document.execCommand;delete window.__qaCopied;});
-    await p.keyboard.press('Escape');
-   }
-  }
+ await check('Product detail quantity is staged, added once, and remains available for already-carted items',async()=>{
+  const modal=p.locator('#product-modal'),card=cards.first(),qty=modal.locator('.modal-cart-quantity'),add=modal.locator('.commerce-modal-add');
+  await card.locator('.product-card-button').click();
+  await qty.locator('button').last().click();
+  await p.keyboard.press('Escape');
+  await card.locator('.product-card-button').click();
+  assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(1)));
+  await qty.locator('button').last().click();
+  await add.click();
+  await modal.waitFor({state:'hidden'});
+  assert.equal(await p.locator('.ramen-bottom-cart-count').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(2)));
+  await card.locator('.product-card-button').click();
+  assert.equal(await add.isVisible(),true);
+  assert.equal(await modal.locator('.modal-in-cart').isVisible(),true);
+  assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(1)));
+  await p.keyboard.press('Escape');
+  await p.locator('#ramen-bottom-cart').click();
+  assert.equal(await p.locator('.commerce-quantity b').textContent(),'2');
+  await p.locator('[data-cart-change="-1"]').click();
+  await p.locator('[data-cart-change="-1"]').click();
+  await p.locator('[data-cart-remove]').click();
+  await p.locator('#hp-continue').click();
  });
  await check('Cart supports add, quantity and sample registration at checkout',async()=>{
   const cartButton=p.locator('#ramen-bottom-cart');
