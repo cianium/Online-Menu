@@ -939,6 +939,9 @@ async function ready(p){
     assert.ok((await entry.locator('h1').innerText()).trim());
     assert.equal(await entry.locator('input[name=phone]').isVisible(),true);
     assert.equal(await entry.locator('input[name=name]').count(),0);
+    assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand img[alt="RAMEN"]').count(),1);
+    assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand strong').count(),0);
+    assert.ok((await entry.locator('.customer-entry-top select').getAttribute('aria-label')).trim());
    }
    await entry.locator('select').selectOption('en');
    await entry.locator('input[name=phone]').fill(customerPhone);await submit.click();
