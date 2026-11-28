@@ -227,10 +227,10 @@
         });
         document.addEventListener('romano:product-opened',()=>{
             setPanel(null);
-            const content=DOM.productModal.querySelector('.modal-content');
-            content.querySelector('.modal-favorite-row')?.remove();
-            const row=document.createElement('div');row.className='modal-favorite-row';row.innerHTML=favoriteButton(window.RomanoActiveProduct.id);content.appendChild(row);
-            const actions=content.querySelector('.rv4-modal-actions');if(actions)content.appendChild(actions);
+            const row=DOM.productModal.querySelector('.modal-favorite-row');
+            const id=String(window.RomanoActiveProduct.id);
+            if(row && row.querySelector('[data-favorite-product]')?.dataset.favoriteProduct!==id) row.innerHTML=favoriteButton(id);
+            syncHearts();
         });
         document.addEventListener('romano:catalog-rendered',()=>{syncHearts();updateStatus();});
         document.addEventListener('romano:language-changed',refreshLabels);
