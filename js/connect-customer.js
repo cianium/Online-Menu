@@ -205,7 +205,7 @@ const customerChat=function customerChat(core,copy,engine,root){
   const words=l=>copy[l]||copy.fa;
   const node=(tag,text,cls)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   const btn=(text,cls,action)=>{const n=node("button",text,cls);n.type="button";n.addEventListener("click",action);return n;};
-  function suspend(){generation++;dispose();dispose=()=>{};}
+  function suspend(){generation++;dispose();dispose=()=>{};activeSync=null;}
   function clear(){suspend();draft="";draftScope=null;pending=null;try{engine.forget();}catch{/* never fall back to memory */}}
   function render(host,options){
     suspend();const run=generation;
@@ -237,7 +237,7 @@ const customerChat=function customerChat(core,copy,engine,root){
       row.classList.toggle("is-staff",!m.own);body.dir="auto";body.lang=m.language;
       const time=node("time",new Intl.DateTimeFormat(language,{hour:"2-digit",minute:"2-digit"}).format(m.createdAt));time.dateTime=new Date(m.createdAt).toISOString();
       if(!m.own)meta.append(node("span",liveMode?w.liveStaff:w.staff));
-      meta.append(time);if(m.own){const mark=node("span","✓","connect-delivery");mark.setAttribute("aria-label",liveMode?w.serverSaved:w.saved);mark.title=liveMode?w.serverSaved:w.saved;meta.append(mark);}row.append(body,meta);return row;
+      meta.append(time);if(m.own){const mark=node("span",liveMode?"✓":"·","connect-delivery");mark.setAttribute("role","img");mark.setAttribute("aria-label",liveMode?w.serverSaved:w.saved);mark.title=liveMode?w.serverSaved:w.saved;meta.append(mark);}row.append(body,meta);return row;
     }
     const bottom=node("div",null,"connect-bottom"),quick=node("div",null,"connect-quick"),chips=node("div",null,"connect-chips");
     bottom.tabIndex=0;bottom.setAttribute("role","region");bottom.setAttribute("aria-label",w.input);
@@ -258,6 +258,8 @@ const customerChat=function customerChat(core,copy,engine,root){
         timeline.replaceChildren(...(data.messages.length?data.messages.map(bubble):[empty]));lastVersion=v;
         if(atBottom)timeline.scrollTop=timeline.scrollHeight;
       }
+      // A timed-out POST may already have committed. Reconcile its stable client ID before enabling retries.
+      if(pending&&data.messages.some(m=>m.own&&m.clientId===pending.id&&m.text===pending.text.trim()&&m.language===pending.language)){pending=null;draft="";input.value="";}
       if(liveMode)connection.textContent=w.connected;
       ended=Boolean(data.conversation&&(["closed","resolved"].includes(data.conversation.status)||Date.now()>=data.conversation.expiresAt));
       enabled=!ended;loaded=true;retry.hidden=true;if(ended)status.textContent=w.ended;update();
@@ -279,7 +281,7 @@ const customerChat=function customerChat(core,copy,engine,root){
         if(!session)session=transport.sessionForCurrent();
         const data=await transport.get(session);
         if(!current()||busy)return null;
-        display(data);if(!ended&&status.textContent!==(liveMode?w.serverSaved:w.saved))status.textContent="";
+        display(data);if(!ended)status.textContent="";
         return true;
       }
       catch(error){if(current()&&!busy)showError(error);return false;}
@@ -294,15 +296,15 @@ const customerChat=function customerChat(core,copy,engine,root){
       pending=attempt;busy=true;status.textContent=w.pending;update();
       try{
         const data=await transport.send(session,attempt.id,attempt.text,attempt.language);
-        if(pending===attempt){pending=null;draft="";}
+        if(pending===attempt){pending=null;draft="";if(!current())activeSync?.();}
         if(current()){input.value=draft;display(data);if(!ended)status.textContent="";timeline.scrollTop=timeline.scrollHeight;}
       }catch(error){if(current()){if(error.message==="CONNECT_INVALID_MESSAGE"){status.textContent=w.invalid;pending=null;}else showError(error);}}
-      finally{busy=false;if(current())update();else root.setTimeout(()=>{if(activeRefresh)activeRefresh();},0);}
+      finally{busy=false;if(current())update();else {activeSync?.();root.setTimeout(()=>{if(activeRefresh)activeRefresh();},0);}}
     });
     foot.append(count);form.append(input,send);
     const retry=btn(w.retry,"connect-secondary",()=>refresh());retry.hidden=true;
     const reset=btn(w.newChat,"connect-reset",()=>{if(!eligible||busy)return;if((draft||timeline.querySelector(".connect-message"))&&!root.confirm(w.confirm))return;try{engine.newConversation();}catch(error){showError(error);return;}draft="";pending=null;render(host,options);});
-    reset.hidden=!eligible||liveMode;summary.append(reset);if(typeof onServices==="function"&&!liveMode)onServices(chips);quick.hidden=!chips.childElementCount;bottom.append(quick,status,form,foot,retry);const conversation=node("div",null,"connect-conversation");conversation.append(timeline);host.append(head,conversation,bottom);update();
+    reset.hidden=!eligible||liveMode;summary.append(reset);if(typeof onServices==="function"&&!liveMode)onServices(chips);quick.hidden=!chips.childElementCount;bottom.append(quick,status,form,foot,retry);const conversation=node("div",null,"connect-conversation");conversation.append(timeline);host.append(head,conversation,bottom);activeSync=()=>{if(current()){input.value=draft;update();}};update();
     if(eligible){
       if(liveMode){
         const poll=liveClient.createPoller(refresh,{interval:5000,maxDelay:30000,visible:()=>current()&&doc.visibilityState!=="hidden"});
@@ -315,7 +317,7 @@ const customerChat=function customerChat(core,copy,engine,root){
       }
     }
   }
-  let activeRefresh=null;
+  let activeRefresh=null,activeSync=null;
   return Object.freeze({render,words,clear,suspend});
 };
 if(typeof module==='object'&&module.exports)module.exports={copy,customerChat};
