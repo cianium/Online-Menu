@@ -7,8 +7,12 @@
   tr:{title:"RAMEN’ya hoş geldiniz",phone:"Telefon numarası",name:"Ad soyad",admin:"Yönetici kaydı",staffTitle:"Yönetici kaydı",customerTitle:"Müşteri kaydı",staffIntro:"Telefon numaranızı, adınızı ve verilen erişim anahtarını girin.",backLogin:"Girişe dön",key:"Erişim anahtarı",code:"Doğrulama kodu",next:"Devam et",send:"Doğrulama kodu gönder",verify:"Giriş yap",edit:"Numarayı değiştir",resend:"Kodu yeniden gönder",guest:"Şimdilik menüye göz at",intro:"Telefon numaranızla giriş yapın.",new:"Hesap oluşturmak için adınızı girin.",sent:"Numaranıza gönderilen altı haneli kodu girin.",error:"İşlem tamamlanamadı. Bilgilerinizi kontrol edip tekrar deneyin.",invalid:"Kod yanlış veya süresi dolmuş.",limit:"Çok fazla deneme. Daha sonra tekrar deneyin.",language:"Dil",logout:"Çıkış yap",login:"Giriş / Kayıt",busy:"Kontrol ediliyor…"},
   ar:{title:"مرحبًا بك في رامن",phone:"رقم الهاتف",name:"الاسم الكامل",admin:"تسجيل المدير",staffTitle:"تسجيل المدير",customerTitle:"تسجيل العميل",staffIntro:"أدخل رقم هاتفك واسمك ومفتاح الوصول الممنوح لك.",backLogin:"العودة إلى تسجيل الدخول",key:"مفتاح الوصول",code:"رمز التحقق",next:"متابعة",send:"إرسال رمز التحقق",verify:"تسجيل الدخول",edit:"تغيير الرقم",resend:"إعادة إرسال الرمز",guest:"تصفح القائمة الآن",intro:"سجّل الدخول برقم هاتفك.",new:"أدخل اسمك لإنشاء حساب.",sent:"أدخل الرمز المكوّن من ستة أرقام المرسل إلى هاتفك.",error:"تعذر إتمام الطلب. تحقق من البيانات وحاول مرة أخرى.",invalid:"الرمز غير صحيح أو منتهي الصلاحية.",limit:"محاولات كثيرة. حاول لاحقًا.",language:"اللغة",logout:"تسجيل الخروج",login:"الدخول / التسجيل",busy:"جارٍ التحقق…"}
  };
+ const entryWords={"fa":{"codeTitle":"تأیید شماره تلفن","phoneInvalid":"شماره تلفن معتبر وارد کنید.","nameInvalid":"نام معتبر (۲ تا ۸۰ نویسه) وارد کنید.","phoneHint":"مثلاً ۰۹۱۲۳۴۵۶۷۸۹","nameHint":"نام و نام خانوادگی","codeHint":"۶ رقم"},"en":{"codeTitle":"Verify your phone","phoneInvalid":"Enter a valid phone number.","nameInvalid":"Enter a valid name (2–80 characters).","phoneHint":"+1 202 555 0101","nameHint":"Full name","codeHint":"6 digits"},"tr":{"codeTitle":"Telefonu doğrula","phoneInvalid":"Geçerli bir telefon numarası girin.","nameInvalid":"Geçerli bir ad girin (2–80 karakter).","phoneHint":"+90 555 123 4567","nameHint":"Ad soyad","codeHint":"6 rakam"},"ar":{"codeTitle":"تأكيد رقم الهاتف","phoneInvalid":"أدخل رقم هاتف صالحًا.","nameInvalid":"أدخل اسمًا صالحًا (٢ إلى ٨٠ حرفًا).","phoneHint":"+90 555 123 4567","nameHint":"الاسم الكامل","codeHint":"٦ أرقام"}};
+ for(const [locale,copy] of Object.entries(entryWords))Object.assign(words[locale],copy);
  const t=k=>(words[window.ROMANO_I18N?.language]||words.fa)[k];
  const digits=value=>value.replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));
+ const normalizePhone=raw=>{let value=digits(raw.trim()).replace(/[\s()-]/g,'');if(value.startsWith('00'))value='+'+value.slice(2);if(/^09\d{9}$/.test(value))value='+98'+value.slice(1);return /^\+[1-9]\d{7,14}$/.test(value)?value:null;};
+ const validName=value=>value.length>=2&&value.length<=80&&!/[\p{Cc}\p{Cf}]/u.test(value.replace(/[\u200c\u200d]/g,''));
  const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
  const label=(tag,key,cls)=>{const n=el(tag,cls);n.dataset.phoneAuthText=key;n.textContent=t(key);return n;};
  const button=(key,cls,action)=>{const n=label('button',key,cls);n.type='button';n.addEventListener('click',action);return n;};
@@ -28,29 +32,30 @@
   return payload.data;
  }
  function errorKey(error){return error?.status===429?'limit':error?.code==='PHONE_AUTH_CODE_INVALID'?'invalid':'error';}
- function labels(){if(!dialog?.open)return;dialog.querySelectorAll('[data-phone-auth-text]').forEach(n=>n.textContent=t(n.dataset.phoneAuthText));const select=dialog.querySelector('select');if(select){select.setAttribute('aria-label',t('language'));select.value=window.ROMANO_I18N.language;}}
+ function labels(){if(!dialog?.open)return;dialog.querySelectorAll('[data-phone-auth-text]').forEach(n=>n.textContent=t(n.dataset.phoneAuthText));const select=dialog.querySelector('select');if(select){select.setAttribute('aria-label',t('language'));select.value=window.ROMANO_I18N.language;}dialog.querySelectorAll('[data-phone-placeholder]').forEach(n=>n.placeholder=t(n.dataset.phonePlaceholder));}
  function open(){
   if(!available||dialog?.open)return false;
   opener=document.activeElement;
   dialog=el('dialog','customer-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
   const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img');logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
-  const brandName=el('strong');brandName.textContent='RAMEN';brand.append(logo,brandName);top.append(brand);
+  logo.alt='RAMEN';brand.append(logo);top.append(brand);
   const select=el('select');select.setAttribute('aria-label',t('language'));
   for(const [value,text] of Object.entries({fa:'فارسی',en:'English',tr:'Türkçe',ar:'العربية'})){const option=el('option');option.value=value;option.textContent=text;select.append(option);}
   select.value=window.ROMANO_I18N.language;select.addEventListener('change',()=>window.ROMANO_I18N.setLanguage(select.value,false));top.append(select);
   const title=label('h1','title');title.id='phone-auth-title';
-  const intro=label('p','intro'),form=el('form'),error=el('p','customer-entry-error');error.setAttribute('role','alert');
+  const intro=label('p','intro','customer-entry-intro'),form=el('form'),error=el('p','customer-entry-error'),phoneContext=el('p','customer-entry-phone');error.id='phone-auth-error';error.setAttribute('role','alert');intro.id='phone-auth-intro';phoneContext.dir='ltr';phoneContext.hidden=true;form.noValidate=true;
   const guest=button('guest','customer-entry-guest',()=>dialog?.close());
-  panel.append(top,title,intro,form,guest);dialog.append(panel);
+  panel.append(top,title,intro,phoneContext,form,guest);dialog.append(panel);
   let stage='phone',phone='',registration=null,challenge=null,canResendAt=0,pending=false,staffEnrollment=false;
   const showError=key=>{if(key){error.dataset.phoneAuthText=key;error.textContent=t(key);}else{delete error.dataset.phoneAuthText;error.textContent='';}};
-  const field=(key,options)=>{const wrapper=el('label'),input=el('input');Object.assign(input,options);wrapper.append(label('span',key),input);form.append(wrapper);return input;};
+  const field=(key,options)=>{const wrapper=el('label'),input=el('input');Object.assign(input,options);if(['phone','name','code'].includes(key)){input.dataset.phonePlaceholder=key+'Hint';input.placeholder=t(input.dataset.phonePlaceholder);}input.setAttribute('aria-describedby','phone-auth-intro phone-auth-error');input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');showError(null);});wrapper.append(label('span',key),input);form.append(wrapper);return input;};
   function render(){
    clearTimeout(timer);form.replaceChildren();showError(null);
    dialog.dataset.stage=stage;
-   title.dataset.phoneAuthText=staffEnrollment?'staffTitle':stage==='name'||registration?'customerTitle':'title';
+   title.dataset.phoneAuthText=stage==='code'?'codeTitle':staffEnrollment?'staffTitle':stage==='name'?'customerTitle':'title';
    title.textContent=t(title.dataset.phoneAuthText);
    intro.dataset.phoneAuthText=stage==='phone'?'intro':stage==='name'?'new':stage==='staff'?'staffIntro':'sent';intro.textContent=t(intro.dataset.phoneAuthText);
+   phoneContext.hidden=!['name','code'].includes(stage);phoneContext.textContent=phoneContext.hidden?'':phone;
    let primary,name,key,resend;
    if(stage==='phone')primary=field('phone',{type:'tel',name:'phone',inputMode:'tel',autocomplete:'tel',dir:'ltr',required:true,maxLength:40,value:phone});
    if(stage==='name')primary=field('name',{name:'name',autocomplete:'name',dir:'auto',required:true,maxLength:80,value:registration?.name||''});
@@ -65,20 +70,21 @@
    if(stage!=='phone')form.append(button(stage==='staff'||stage==='name'?'backLogin':'edit','customer-entry-guest',()=>{if(!pending){stage='phone';staffEnrollment=false;challenge=null;registration=null;render();}}));
    if(stage==='code'){
     resend=button('resend','customer-entry-guest',()=>{if(!pending&&Date.now()>=canResendAt)run(async()=>{await start();render();});});form.append(resend);
-    const tick=()=>{if(!dialog?.open||stage!=='code')return;resend.disabled=pending||Date.now()<canResendAt;if(Date.now()<canResendAt)timer=setTimeout(tick,1000);};tick();
+    const countdown=el('span','customer-entry-countdown');countdown.dir='ltr';countdown.setAttribute('aria-hidden','true');resend.after(countdown);
+    const tick=()=>{if(!dialog?.open||stage!=='code')return;const seconds=Math.max(0,Math.ceil((canResendAt-Date.now())/1000));resend.disabled=pending||seconds>0;countdown.textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';if(seconds)timer=setTimeout(tick,1000);};tick();
    }
    form.append(error);primary.focus({preventScroll:true});
    async function start(){const data=await request(staffEnrollment?'/auth/phone/enroll-admin':'/auth/phone/start',{phone,...(registration||{})});if(!data?.challenge)throw Error('INVALID_RESPONSE');challenge=data.challenge;canResendAt=Date.now()+Math.max(60,Number(data.resendAfter)||60)*1000;stage='code';}
    async function run(action){
-    if(pending)return;const turn=++generation;pending=true;showError(null);const controls=[...form.querySelectorAll('input,button')];controls.forEach(n=>n.disabled=true);guest.disabled=true;
+    if(pending)return;const turn=++generation;pending=true;showError(null);const controls=[...form.querySelectorAll('input,button')];controls.forEach(n=>n.disabled=true);guest.disabled=true;select.disabled=true;submit.textContent=t('busy');form.setAttribute('aria-busy','true');
     try{await action();}catch(e){if(dialog?.open&&turn===generation)showError(errorKey(e));}
-    finally{if(turn===generation){pending=false;controls.forEach(n=>n.disabled=false);guest.disabled=false;if(resend)resend.disabled=Date.now()<canResendAt;}}
+    finally{if(turn===generation){pending=false;controls.forEach(n=>n.disabled=false);guest.disabled=false;select.disabled=false;submit.textContent=t(submit.dataset.phoneAuthText);form.removeAttribute('aria-busy');if(resend)resend.disabled=Date.now()<canResendAt;}}
    }
    form.onsubmit=event=>{event.preventDefault();run(async()=>{
-    if(stage==='phone'){phone=digits(primary.value.trim());const result=await request('/auth/phone/lookup',{phone});registration=null;if(result?.needsName===true)stage='name';else if(result?.needsName===false)await start();else throw Error('INVALID_RESPONSE');render();return;}
-    if(stage==='name'){registration={name:primary.value.trim()};await start();render();return;}
-    if(stage==='staff'){phone=digits(primary.value.trim());registration={name:name.value.trim(),accessKey:key.value.trim()};await start();render();return;}
-    const result=await request('/auth/phone/verify',{challenge,code:digits(primary.value)});
+    if(stage==='phone'){const normalized=normalizePhone(primary.value);if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}phone=normalized;const result=await request('/auth/phone/lookup',{phone});registration=null;if(result?.needsName===true)stage='name';else if(result?.needsName===false)await start();else throw Error('INVALID_RESPONSE');render();return;}
+    if(stage==='name'){const value=primary.value.trim().normalize('NFC');if(!validName(value)){showError('nameInvalid');primary.setAttribute('aria-invalid','true');return;}registration={name:value};await start();render();return;}
+    if(stage==='staff'){const normalized=normalizePhone(primary.value),value=name.value.trim().normalize('NFC');if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}if(!validName(value)){showError('nameInvalid');name.setAttribute('aria-invalid','true');return;}if(!/^[A-Za-z0-9_-]{43}$/.test(key.value.trim())){showError('error');key.setAttribute('aria-invalid','true');return;}phone=normalized;registration={name:value,accessKey:key.value.trim()};await start();render();return;}
+    const code=digits(primary.value);if(!/^\d{6}$/.test(code)){showError('invalid');primary.setAttribute('aria-invalid','true');return;}const result=await request('/auth/phone/verify',{challenge,code});
     if(!result?.user||!['admin','customer'].includes(result.role))throw Error('INVALID_RESPONSE');
     csrf=result.csrfToken||null;session={user:result.user,role:result.role};challenge=null;registration=null;removeLogin();dialog.close();document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));
     if(result.role==='admin')location.assign(adminDestination().href);
@@ -94,17 +100,39 @@
   try{available=(await request('/auth/phone/status'))?.enabled===true;if(!available)return;session=await request('/auth/me');document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));if(launch){if(session?.user){removeLogin();if(session.membership)location.assign(adminDestination().href);}else open();}}
   catch{available=false;}
  }
+ let profileLogoutPending=false;
  function renderProfile(host,closePanel){
   if(!available)return false;
-  if(!session?.user){host.append(button('login','feedback-save',()=>{closePanel();open();}));return true;}
-  const language=window.ROMANO_I18N.language;
-  const name=el('strong');name.dir='auto';name.textContent=session.user.displayName||'';
-  const identity=el('section','r27-profile-identity'),copy=el('div');copy.append(name);
-  if(session.user.phone){const phone=el('span');phone.dir='ltr';phone.textContent=session.user.phone;copy.append(phone);}
-  if(session.user.createdAt){const date=new Date(session.user.createdAt);if(Number.isFinite(date.getTime())){const joined=el('small');joined.textContent=({fa:'تاریخ عضویت',en:'Member since',tr:'Üyelik tarihi',ar:'تاريخ العضوية'}[language]||'Member since')+' · '+date.toLocaleDateString(language);copy.append(joined);}}
-  identity.append(copy);host.append(identity);
-  const history=el('p','ramen-contact-note');history.textContent=({fa:'تاریخچه سفارش و پرداخت آنلاین هنوز متصل نیست.',en:'Online order and payment history is not connected yet.',tr:'Çevrimiçi sipariş ve ödeme geçmişi henüz bağlı değil.',ar:'سجل الطلبات والمدفوعات عبر الإنترنت غير متصل بعد.'}[language]);host.append(history);
-  const logout=button('logout','feedback-save',async()=>{logout.disabled=true;try{await request('/auth/logout',{});csrf=null;session=null;closePanel();document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));}catch{logout.disabled=false;const error=label('p','error');error.setAttribute('role','alert');host.append(error);}});host.append(logout);return true;
+  const panels=window.RomanoCustomerPanels,language=window.ROMANO_I18N.language,w=panels.profileWords(language);
+  const current=()=>host.isConnected&&host.closest('dialog')?.open&&menuDataMode==='public';
+  const status=el('p','profile-mode');status.setAttribute('role','status');status.textContent=w.loading;host.append(status);
+  const guest=()=>{host.replaceChildren(button('login','feedback-save',()=>{closePanel();open();}));};
+  async function refresh(){
+   status.textContent=w.loading;const before=session;
+   if(profileLogoutPending){const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);return;}
+   try{
+    const fresh=await request('/auth/me');
+    if(!current()||session!==before)return;
+    if(profileLogoutPending){const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);return;}
+    session=fresh;
+    if(!fresh?.user){guest();return;}
+    host.replaceChildren();panels.renderIdentity(host,fresh.user,language);
+    const history=el('p','profile-empty');history.textContent=w.offline;host.append(history);
+    const error=el('p','profile-error');error.setAttribute('role','alert');
+    const logout=button('logout','feedback-save profile-logout',async()=>{
+     if(profileLogoutPending||!current())return;profileLogoutPending=true;logout.disabled=true;error.textContent='';
+     try{await request('/auth/logout',{});csrf=null;session=null;if(current()){host.replaceChildren();closePanel();}document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));}
+     catch{if(current()){logout.disabled=false;error.textContent=w.logoutError;}}
+     finally{profileLogoutPending=false;}
+    });host.append(logout,error);
+   }catch(e){
+    if(!current()||session!==before)return;
+    if(e.status===401||e.status===403){session=null;guest();return;}
+    status.textContent=t('error');const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);
+   }
+  }
+  // The caller attaches the panel before the async response; never expose cached identity while revalidating.
+  refresh();return true;
  }
  document.addEventListener('romano:language-changed',labels);
  window.RomanoPhoneAuth=Object.freeze({boot,open,renderProfile,customer:()=>session?.user&&!session.membership&&session.role!=='admin'?session.user:null});

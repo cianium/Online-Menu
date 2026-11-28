@@ -135,10 +135,15 @@ async function ready(p){
    for(const selector of ['.connect-timeline','.connect-chips','.connect-bottom'])assert.equal(await dialog.locator(selector).getAttribute('tabindex'),'0');
    await p.waitForFunction(()=>Boolean(document.querySelector('#connect-message-input'))&&!document.querySelector('#connect-message-input').disabled);
    assert.equal(await dialog.locator('[data-connect-contact],.connect-language,.ramen-contact-item').count(),0);
-   assert.equal(await dialog.locator('.hp-service-action').count(),4);
-   assert.equal(await dialog.locator('.hp-service-action:disabled').count(),4,'no table context must not simulate requests');
+   assert.equal(await dialog.locator('.hp-service-action').count(),1);
+   assert.equal(await dialog.locator('.hp-service-action:disabled').count(),1,'no table context must not simulate requests');
+   assert.equal(await dialog.locator('.connect-chip').count(),1);
+   assert.ok((await dialog.locator('.hp-service-notice').textContent()).trim());
    assert.equal(await dialog.locator('a[href^="tel:"]').count(),0,'sample phone must not initiate a call');
    assert.equal(await dialog.locator('.connect-call').isDisabled(),true);
+   assert.equal(await dialog.locator('.connect-call').isHidden(),true);
+   const geometry=await dialog.evaluate(d=>{const r=n=>n.getBoundingClientRect();const box=r(d),composer=r(d.querySelector('.connect-compose')),send=r(d.querySelector('.connect-send')),waiter=r(d.querySelector('.hp-service-action'));return {width:box.width,scroll:d.scrollWidth,composer:composer.bottom,send:send.width,waiter:waiter.height,viewport:innerHeight};});
+   assert.ok(geometry.scroll<=geometry.width+1&&geometry.composer<=geometry.viewport+1&&geometry.send>=43.99&&geometry.waiter>=43.99,JSON.stringify(geometry));
    assert.equal(await p.locator('[data-restaurant-phone]').evaluate(n=>getComputedStyle(n).direction),'ltr');
    assert.equal(await dialog.locator('[data-contact-feedback]').count(),0);
    assert.equal(await dialog.locator('.connect-compose .connect-send svg').count(),1);
@@ -248,9 +253,11 @@ async function ready(p){
    await p.waitForFunction(()=>!document.querySelector('#connect-message-input')?.disabled);
    await input.fill('   ');
    assert.equal(await dialog.locator('.connect-count').textContent(),'0 / 2000');
+   assert.equal(await dialog.locator('.connect-compose-footer').isHidden(),true);
    assert.equal(await dialog.locator('.connect-send').isDisabled(),true);
    await input.fill('  '+ 'a'.repeat(2000)+'  ');
    assert.equal(await dialog.locator('.connect-count').textContent(),'2000 / 2000');
+   assert.equal(await dialog.locator('.connect-compose-footer').isVisible(),true);
    assert.equal(await dialog.locator('.connect-send').isEnabled(),true);
    await input.fill('a'.repeat(2001));
    assert.equal(await dialog.locator('.connect-send').isDisabled(),true);
@@ -263,6 +270,8 @@ async function ready(p){
    await p.waitForFunction(()=>document.querySelector('.connect-bubble:last-of-type')?.textContent==='<b>Demo chat</b>'||Array.from(document.querySelectorAll('.connect-bubble')).at(-1)?.textContent==='<b>Demo chat</b>');
    assert.equal(await dialog.locator('.connect-bubble').last().textContent(),'<b>Demo chat</b>');
    assert.equal(await dialog.locator('.connect-bubble b').count(),0);
+   assert.equal(await dialog.locator('.connect-message').last().locator('.connect-meta time').count(),1);
+   assert.equal(await dialog.locator('.connect-message').last().locator('.connect-delivery').getAttribute('aria-label'),await p.evaluate(()=>RomanoCustomerChat.words(ROMANO_I18N.language).saved));
    assert.equal(await dialog.locator('.connect-language').count(),0);
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang==='en'?'fa':'en');
    await p.waitForFunction(()=>Array.from(document.querySelectorAll('.connect-bubble')).at(-1)?.textContent==='<b>Demo chat</b>');
@@ -415,60 +424,59 @@ async function ready(p){
    assert.equal(await p.locator('.product-modal').getAttribute('aria-hidden'),'true');
   }
  });
- await check('Product share excludes table and payment context in all four languages',async()=>{
+ await check('Product details show only purchase and favorite actions in four languages at mobile and desktop widths',async()=>{
+  const modal=p.locator('#product-modal'),expected={fa:'افزودن به سبد خرید',ar:'أضف إلى السلة',en:'Add to cart',tr:'Sepete ekle'};
   for(const lang of ['fa','ar','en','tr']){
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
-   const original=await p.evaluate(()=>{
-    const original=location.href;
-    const url=new URL(original);
-    for(const [key,value] of Object.entries({restaurant:'sample',demoBranch:'sample-branch',demoTable:'A1',qr:'sample-private-token',payment:'ok',order:'sample-order',ref:'sample-ref',extra:'sample-extra'}))url.searchParams.set(key,value);
-    history.replaceState(history.state,'',url.href);
-    Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__qaShare=data}});
-    window.__qaShare=null;
-    return original;
-   });
-   try{
-    await p.locator('[data-rv4-share]').click();
-    await p.waitForFunction(()=>Boolean(window.__qaShare));
-    const share=await p.evaluate(()=>window.__qaShare);
-    const url=new URL(share.url);
-    assert.deepEqual([...url.searchParams.keys()],['restaurant']);
-    assert.equal(url.searchParams.get('restaurant'),'sample');
-    assert.equal(url.searchParams.has('demoBranch'),false);
-    assert.match(url.hash,/^#product-/);
-   }finally{
-    await p.evaluate(original=>{history.replaceState(history.state,'',original);delete navigator.share;delete window.__qaShare;},original);
+   for(const width of [320,390,1440]){
+    await p.setViewportSize({width,height:width===320?568:844});
+    await cards.first().locator('.product-card-button').click();
+    await modal.waitFor({state:'visible'});
+    const purchase=modal.locator('.modal-purchase'),qty=purchase.locator('.modal-cart-quantity'),add=purchase.locator('.commerce-modal-add');
+    assert.equal(await modal.locator('[data-rv4-share],[data-rv4-copy],.rv4-modal-actions').count(),0);
+    assert.equal(await purchase.locator('[data-favorite-product]').count(),1);
+    assert.equal(await add.locator('.modal-add-label').textContent(),expected[lang]);
+    assert.equal(await qty.locator('button').first().isDisabled(),true);
+    const one=await add.locator('.modal-add-total').textContent();
+    await qty.locator('button').last().click();
+    assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(2)));
+    assert.notEqual(await add.locator('.modal-add-total').textContent(),one);
+    assert.equal(await p.locator('.ramen-bottom-cart-count').isHidden(),true);
+    await qty.locator('button').first().click();
+    assert.equal(await add.locator('.modal-add-total').textContent(),one);
+    const g=await modal.evaluate(el=>{const rect=n=>{const r=n.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,bottom:r.bottom,left:r.left,right:r.right}};const q=el.querySelector('.modal-cart-quantity');return {panel:rect(el.querySelector('.modal-container')),qty:rect(q),cta:rect(el.querySelector('.commerce-modal-add')),controls:[...q.querySelectorAll('button')].map(rect),viewport:{w:innerWidth,h:innerHeight}}});
+    assert.ok(g.qty.width<=140&&g.controls.every(x=>atLeastCssPixels(x.width,44)&&atLeastCssPixels(x.height,44)),JSON.stringify(g));
+    assert.ok(g.cta.top>=g.panel.top-1&&g.cta.bottom<=g.viewport.h+1&&g.cta.left>=-1&&g.cta.right<=g.viewport.w+1,JSON.stringify(g));
+    await p.screenshot({path:path.join(out,'r28-product-detail-'+lang+'-'+width+'.png')});
     await p.keyboard.press('Escape');
+    await modal.waitFor({state:'hidden'});
    }
   }
+  await p.setViewportSize({width:390,height:844});
+  await p.evaluate(()=>ROMANO_I18N.setLanguage('fa',false));
  });
- await check('Copy product link falls back safely and gives localized feedback',async()=>{
-  const failure={fa:'کپی نشد؛ دوباره تلاش کنید',ar:'تعذر النسخ؛ حاول مجددًا',en:'Copy failed; try again',tr:'Kopyalanamadı; tekrar deneyin'};
-  for(const lang of ['fa','ar','en','tr']){
-   await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
-   await p.evaluate(()=>{
-    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});
-    document.execCommand=()=>{window.__qaCopied=document.activeElement.value;return true;};
-   });
-   try{
-    const copy=p.locator('[data-rv4-copy]');
-    await copy.click();
-    await p.waitForFunction(()=>Boolean(window.__qaCopied));
-    assert.match(await p.evaluate(()=>window.__qaCopied),/#product-/);
-    await p.waitForFunction(()=>document.querySelector('[data-rv4-copy]').getAttribute('aria-label')===ROMANO_I18N.ui('copied'));
-    assert.equal(await copy.evaluate(n=>document.activeElement===n),true);
-    assert.equal(await p.locator('#product-modal textarea[readonly]').count(),0);
-    await p.evaluate(()=>{document.execCommand=()=>{throw Error('unavailable')};});
-    await copy.click();
-    await p.waitForFunction(message=>document.querySelector('[data-rv4-copy]').getAttribute('aria-label')===message,failure[lang]);
-    assert.equal(await p.locator('#product-modal textarea[readonly]').count(),0);
-   }finally{
-    await p.evaluate(()=>{delete navigator.clipboard;delete document.execCommand;delete window.__qaCopied;});
-    await p.keyboard.press('Escape');
-   }
-  }
+ await check('Product detail quantity is staged, added once, and remains available for already-carted items',async()=>{
+  const modal=p.locator('#product-modal'),card=cards.first(),qty=modal.locator('.modal-cart-quantity'),add=modal.locator('.commerce-modal-add');
+  await card.locator('.product-card-button').click();
+  await qty.locator('button').last().click();
+  await p.keyboard.press('Escape');
+  await card.locator('.product-card-button').click();
+  assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(1)));
+  await qty.locator('button').last().click();
+  await add.click();
+  await modal.waitFor({state:'hidden'});
+  assert.equal(await p.locator('.ramen-bottom-cart-count').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(2)));
+  await card.locator('.product-card-button').click();
+  assert.equal(await add.isVisible(),true);
+  assert.equal(await modal.locator('.modal-in-cart').isVisible(),true);
+  assert.equal(await qty.locator('b').textContent(),await p.evaluate(()=>new Intl.NumberFormat(ROMANO_I18N.language).format(1)));
+  await p.keyboard.press('Escape');
+  await p.locator('#ramen-bottom-cart').click();
+  assert.equal(await p.locator('.commerce-quantity b').textContent(),'2');
+  await p.locator('[data-cart-change="-1"]').click();
+  await p.locator('[data-cart-change="-1"]').click();
+  await p.locator('[data-cart-remove]').click();
+  await p.locator('#hp-continue').click();
  });
  await check('Cart supports add, quantity and sample registration at checkout',async()=>{
   const cartButton=p.locator('#ramen-bottom-cart');
@@ -939,8 +947,15 @@ async function ready(p){
     assert.ok((await entry.locator('h1').innerText()).trim());
     assert.equal(await entry.locator('input[name=phone]').isVisible(),true);
     assert.equal(await entry.locator('input[name=name]').count(),0);
+    assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand img[alt="RAMEN"]').count(),1);
+    assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand strong').count(),0);
+    assert.ok((await entry.locator('.customer-entry-top select').getAttribute('aria-label')).trim());
    }
    await entry.locator('select').selectOption('en');
+   const callsBeforeInvalid=calls.length;
+   await entry.locator('input[name=phone]').fill('abc');await submit.click();
+   assert.equal(await entry.locator('input[name=phone]').getAttribute('aria-invalid'),'true');
+   assert.equal(calls.length,callsBeforeInvalid,'invalid phone must not reach API');
    await entry.locator('input[name=phone]').fill(customerPhone);await submit.click();
    const name=entry.locator('input[name=name]');await name.waitFor({state:'visible'});
    assert.equal(await entry.locator('input[name=accessKey]').count(),0);
@@ -948,6 +963,12 @@ async function ready(p){
    await name.fill('QA Customer');await submit.click();
    const code=entry.locator('input[name=code]');await code.waitFor({state:'visible'});
    assert.equal(await entry.getByRole('button',{name:'Resend code'}).isDisabled(),true);
+   assert.match(await entry.locator('.customer-entry-countdown').innerText(),/^\d+:\d{2}$/);
+   assert.equal(await entry.locator('h1').innerText(),'Verify your phone');
+   const beforeInvalidCode=calls.length;
+   await code.fill('abc');await submit.click();
+   assert.equal(await code.getAttribute('aria-invalid'),'true');
+   assert.equal(calls.length,beforeInvalidCode,'malformed OTP must not reach API');
    await code.fill('000000');await submit.click();await entry.getByRole('alert').waitFor({state:'visible'});
    assert.equal(await accounts.size,0);
    await code.fill('۱۲۳۴۵۶');await submit.click();await entry.waitFor({state:'detached'});

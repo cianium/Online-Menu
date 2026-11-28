@@ -63,7 +63,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
       assert.equal(await form.locator('input[name=accessKey]').count(),0);
       await form.getByRole('button',{name:'Admin registration',exact:true}).click();
       assert.equal(await form.locator('h1').innerText(),'Admin registration');
-      assert.equal(await phone.inputValue(),'09123456789');
+      assert.equal(await phone.inputValue(),'+989123456789');
       await name.fill('Sample Name');
       const key=form.locator('input[name=accessKey]');assert.equal(await key.getAttribute('required'),'');await key.fill('x'.repeat(43));
      }else assert.equal(await form.locator('input[name=accessKey]').count(),0);
@@ -74,7 +74,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     await form.locator('button[type=submit]').click();
     if(admin)await page.waitForURL(url=>url.pathname==='/admin/');
     else{await form.waitFor({state:'detached'});assert.equal(new URL(page.url()).pathname,'/');assert.equal(new URL(page.url()).searchParams.has('login'),false);}
-    const lookup=calls.find(c=>c.p==='/auth/phone/lookup');assert.equal(lookup.body.phone,'09123456789');
+    const lookup=calls.find(c=>c.p==='/auth/phone/lookup');assert.equal(lookup.body.phone,'+989123456789');
     assert.equal(calls.filter(c=>c.p==='/auth/phone/verify').length,1);
     assert.deepEqual(errors,[]);
     console.log('PASS shared phone entry '+scenario+' in all four locales (mocked API)');

@@ -102,6 +102,31 @@ const readyCustomer = async page => {
     await customer.setViewportSize({width:1440,height:900});
     await customer.locator('.hero-button').click();
     await customer.locator('#menu').waitFor({state:'visible'});
+    // Exercise the new purchase flow on Chromium, Firefox and WebKit.
+    await customer.setViewportSize({width:320,height:568});
+    const productModal=customer.locator('#product-modal'),firstCard=cards.first();
+    await firstCard.locator('.product-card-button').click();
+    const quantity=productModal.locator('.modal-cart-quantity'),purchase=productModal.locator('.commerce-modal-add');
+    assert.equal(await productModal.locator('[data-rv4-share],[data-rv4-copy]').count(),0);
+    assert.equal(await quantity.locator('button').first().isDisabled(),true);
+    await quantity.locator('button').last().click();
+    assert.equal(await customer.locator('.ramen-bottom-cart-count').isHidden(),true);
+    const purchaseRect=await purchase.boundingBox();
+    assert.ok(purchaseRect && purchaseRect.y>=0 && purchaseRect.y+purchaseRect.height<=569);
+    await purchase.click();
+    await productModal.waitFor({state:'hidden'});
+    await firstCard.locator('.product-card-button').click();
+    assert.equal(await purchase.isVisible(),true);
+    assert.equal(await productModal.locator('.modal-in-cart').isVisible(),true);
+    await productModal.locator('.modal-close').click();
+    await customer.locator('#ramen-bottom-cart').click();
+    assert.equal(await customer.locator('.commerce-quantity b').textContent(),'2');
+    await customer.locator('[data-cart-change="-1"]').click();
+    await customer.locator('[data-cart-change="-1"]').click();
+    await customer.locator('[data-cart-remove]').click();
+    await customer.locator('#hp-continue').click();
+    await customer.setViewportSize({width:1440,height:900});
+    console.log('PASS: compact product detail and explicit quantity purchase');
     const image=customer.locator('#menu .product-card .product-image-wrapper img').first();
     const duration=()=>image.evaluate(el=>getComputedStyle(el).transitionDuration);
     assert.equal(await duration(),'0s');
@@ -177,6 +202,9 @@ const readyCustomer = async page => {
     for(const lang of ['fa','ar','tr','en']){
       await entry.locator('select').selectOption(lang);
       assert.equal(await customer.locator('html').getAttribute('dir'),['fa','ar'].includes(lang)?'rtl':'ltr');
+      assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand img[alt="RAMEN"]').count(),1);
+      assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand strong, .customer-entry-top .customer-entry-eyebrow').count(),0);
+      assert.ok((await entry.locator('.customer-entry-top select').getAttribute('aria-label')).trim());
       await customer.setViewportSize({width:320,height:844});
       assert.ok(await entry.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     }
@@ -185,11 +213,26 @@ const readyCustomer = async page => {
     await entry.locator('[role=alert]').waitFor({state:'visible'});
     await entry.locator('input[name=phone]').fill('+12025550101');
     await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.getAttribute('data-stage'),'name');
+    assert.equal(await entry.locator('h1').innerText(),'Create your account');
+    assert.equal(await entry.locator('.customer-entry-phone').innerText(),'+12025550101');
+    await entry.locator('input[name=name]').fill(' ');await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.locator('input[name=name]').getAttribute('aria-invalid'),'true');
     await entry.locator('input[name=name]').fill('Sample Customer');await entry.locator('button[type=submit]').click();
+    assert.equal(await entry.getAttribute('data-stage'),'code');
+    assert.equal(await entry.locator('h1').innerText(),'Verify your phone');
+    assert.equal(await entry.locator('input[name=code]').getAttribute('autocomplete'),'one-time-code');
+    for(const lang of ['fa','ar','tr','en']){
+      await entry.locator('select').selectOption(lang);
+      await customer.setViewportSize({width:320,height:568});
+      assert.ok(await entry.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+      assert.ok((await entry.locator('input[name=code]').getAttribute('placeholder')).trim());
+      assert.ok((await entry.locator('button[type=submit]').boundingBox()).height>=49);
+    }
     await entry.locator('input[name=code]').fill('000000');await entry.locator('button[type=submit]').click();
     await entry.locator('[role=alert][data-member-text=badCode]').waitFor({state:'visible'});
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current()),null);
-    await entry.locator('input[name=code]').fill('123456');await entry.locator('button[type=submit]').click();await entry.waitFor({state:'hidden'});
+    await entry.locator('input[name=code]').fill('۱۲۳۴۵۶');await entry.locator('button[type=submit]').click();await entry.waitFor({state:'hidden'});
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current().name),'Sample Customer');
     assert.equal(await customer.evaluate(()=>new URL(location.href).searchParams.has('qr')),false);
     await admin.evaluate(()=>{ROMANO_ADMIN_I18N.setLanguage('en');navigateTo('loyalty');});
@@ -237,16 +280,35 @@ const readyCustomer = async page => {
       assert.equal(await profileDialog.getByText('Loading…',{exact:true}).isVisible(),true);
     } finally {releasePanel();}
     await profileDialog.locator('[data-panel-state="ready"]').waitFor({state:'visible'});
-    const historyHeading=profileDialog.getByRole('heading',{name:'Sample order history',exact:true});
+    const historyHeading=profileDialog.getByRole('heading',{name:'Order history',exact:true});
     await historyHeading.waitFor({state:'visible'});
     assert.equal(await profileDialog.locator('article.ramen-contact-item').count(),1);
     assert.equal(await profileDialog.locator('.r27-profile-identity strong').textContent(),'Sample Customer');
-    assert.equal(await profileDialog.locator('.r27-profile-identity span[dir=ltr]').textContent(),'+12025550101');
+    const profilePhone=profileDialog.locator('.profile-phone'),reveal=profileDialog.locator('.profile-phone-toggle');
+    assert.notEqual(await profilePhone.textContent(),'+12025550101');
+    await reveal.click();assert.equal(await profilePhone.textContent(),'+12025550101');
+    await reveal.click();assert.notEqual(await profilePhone.textContent(),'+12025550101');
+    const orderDetail=profileDialog.locator('.profile-order-details');
+    assert.equal(await orderDetail.getAttribute('open'),null);
+    await orderDetail.locator('summary').click();
+    assert.equal(await orderDetail.locator('.profile-order-line').count(),1);
+    assert.equal(await orderDetail.locator('.profile-order-line').isVisible(),true);
+    for(const locale of ['fa','ar','tr','en']){
+      await customer.evaluate(l=>ROMANO_I18N.setLanguage(l,false),locale);
+      await customer.setViewportSize({width:320,height:568});
+      assert.equal(await profileDialog.isVisible(),true);
+      assert.ok(await profileDialog.locator('.ramen-contact-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      assert.equal(await profileDialog.locator('.profile-phone-toggle').getAttribute('aria-pressed'),'false');
+      assert.ok((await profileDialog.locator('.profile-logout').boundingBox()).height>=44);
+    }
+    await customer.setViewportSize({width:390,height:844});
     assert.equal(await profileDialog.getByRole('heading',{name:'Payments',exact:true}).count(),1);
     assert.equal(await profileDialog.getByRole('heading',{name:'Discounts',exact:true}).count(),1);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current().orders.length),1);
     await customer.unroute(panelPattern);
     await profileDialog.getByRole('button',{name:'Sign out of sample profile'}).click();
+    await profileDialog.waitFor({state:'hidden'});
+    assert.equal(await profileDialog.locator('.r27-profile-identity').count(),0);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current()),null);
     await customer.locator('#menu-toggle').click();
     await customer.locator('[data-nav-panel=profile]').click();
@@ -337,11 +399,10 @@ const readyCustomer = async page => {
       await customer.locator('[data-ramen-nav="contact"]').click();
       await guestPanel.locator('.connect-service-compact .hp-service-action').first().waitFor({state:'visible'});
       assert.equal(await guestPanel.locator('.connect-service-compact .hp-service-action').first().getAttribute('aria-pressed'),'true');
-      const water=guestPanel.locator('.connect-service-compact .hp-service-action').nth(2);
-      await water.click();
-      await customer.waitForFunction(()=>RomanoDemoMembers.requests(localStorage,'T1').water==='pending');
-      await water.click();
-      await customer.waitForFunction(()=>RomanoDemoMembers.requests(localStorage,'T1').water===undefined);
+      assert.equal(await guestPanel.locator('.connect-service-compact .hp-service-action').count(),1);
+      assert.equal(await guestPanel.locator('.connect-chip').count(),1);
+      assert.equal(await customer.evaluate(()=>RomanoDemoMembers.requestDetails(localStorage,'T1').waiter.id),requestId);
+      assert.equal(await customer.evaluate(()=>RomanoDemoMembers.requests(localStorage,'T1').water===undefined),true);
       await admin.evaluate(()=>navigateTo('orders'));
       const ticket=admin.locator('#hp-admin-requests article').first();
       await ticket.waitFor({state:'visible'});
