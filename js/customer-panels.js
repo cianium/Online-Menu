@@ -89,29 +89,63 @@
       }
       }
   }
-  function renderDemoProfile(host,member,{model,lang,el,text}){
-  const profileWords={fa:['شماره تلفن','تاریخ عضویت','سفارش‌ها','امتیاز نمونه','پرداخت‌ها','تخفیف‌ها','هیچ پرداخت واقعی ثبت نشده است.','تخفیف فعال نمونه','تخفیف فعالی ندارید.','تخفیف‌های استفاده‌شده'],en:['Phone number','Member since','Orders','Sample points','Payments','Discounts','No real payments recorded.','Active sample discount','No active discount.','Used discounts'],tr:['Telefon numarası','Üyelik tarihi','Siparişler','Örnek puan','Ödemeler','İndirimler','Gerçek ödeme kaydı yok.','Etkin örnek indirim','Etkin indirim yok.','Kullanılan indirimler'],ar:['رقم الهاتف','تاريخ العضوية','الطلبات','نقاط تجريبية','المدفوعات','الخصومات','لا توجد مدفوعات حقيقية مسجلة.','خصم تجريبي نشط','لا يوجد خصم نشط.','الخصومات المستخدمة']};
-  const w=profileWords[lang()]||profileWords.fa,nf=new Intl.NumberFormat(lang());
-  const identity=el('section',undefined,'r27-profile-identity'),avatar=el('span',Array.from(member.name.trim())[0]||'R','r27-profile-avatar');
-  avatar.setAttribute('aria-hidden','true');const identityCopy=el('div'),memberName=el('strong',member.name);memberName.dir='auto';
-  const phone=el('span',member.phone);phone.dir='ltr';phone.setAttribute('aria-label',w[0]+': '+member.phone);
-  identityCopy.append(memberName,phone,el('small',w[1]+' · '+new Date(member.createdAt).toLocaleDateString(lang())));identity.append(avatar,identityCopy);host.append(identity);
-  const stats=el('section',undefined,'r27-profile-stats');
-  for(const [label,value] of [[w[2],member.orders.length],[w[3],model.pointsFor(member)]]){const box=el('div');box.append(el('strong',nf.format(value)),el('small',label));stats.append(box);}host.append(stats);
-  host.append(text('h3','history'));
-  if(!member.orders.length)host.append(text('p','empty','ramen-contact-note'));
-  for(const order of member.orders){
-   const card=el('article',undefined,'ramen-contact-item');
-   card.append(el('small',new Date(order.createdAt).toLocaleDateString(lang())));
-   for(const item of order.items){const itemName=el('span',window.ROMANO_I18N.displayBrand(item.name)+' × '+item.quantity);itemName.dir='auto';card.append(itemName);if(item.note){const note=el('span',item.note,'hp-history-notes');note.dir='auto';card.append(note);}}
-   if(order.notes){const note=el('span',order.notes,'hp-history-notes');note.dir='auto';card.append(note);}
-   card.append(el('strong',order.currency&&window.OnlineMenuMoney?window.OnlineMenuMoney.formatCatalog(order.total,{currency:order.currency,language:lang()}):typeof formatPrice==='function'?formatPrice(order.total):String(order.total)));host.append(card);
+  const profileCopy={"fa":{"phone":"شماره تلفن","joined":"عضویت از","orders":"سفارش‌ها","points":"امتیاز وفاداری","payments":"پرداخت‌ها","discounts":"تخفیف‌ها","noPay":"پرداخت واقعی انجام نشده است.","offer":"کد تخفیف نمونه","noOffer":"تخفیف فعالی ندارید.","used":"تخفیف‌های استفاده‌شده","show":"نمایش شماره","hide":"پنهان‌کردن شماره","demo":"حساب آزمایشی · اطلاعات محلی","history":"تاریخچه سفارش‌ها","empty":"هنوز سفارشی ثبت نکرده‌اید.","detail":"جزئیات سفارش","total":"مبلغ سفارش","sample":"سفارش آزمایشی","bundle":"فقط برای ترکیب محصولات تعیین‌شده","unavailable":"اطلاعات تخفیف در دسترس نیست.","note":"توضیحات","offline":"تاریخچه آنلاین سفارش و پرداخت هنوز متصل نیست.","loading":"در حال بررسی حساب…","retry":"تلاش مجدد","logoutError":"خروج انجام نشد. دوباره تلاش کنید."},"en":{"phone":"Phone number","joined":"Member since","orders":"Orders","points":"Loyalty points","payments":"Payments","discounts":"Discounts","noPay":"No real payments were made.","offer":"Sample discount code","noOffer":"No active discounts.","used":"Used discounts","show":"Show number","hide":"Hide number","demo":"Demo account · local data","history":"Order history","empty":"You have no orders yet.","detail":"Order details","total":"Order total","sample":"Sample order","bundle":"Only for the specified product bundle","unavailable":"Discount information is unavailable.","note":"Notes","offline":"Online order and payment history is not connected yet.","loading":"Checking account…","retry":"Retry","logoutError":"Could not sign out. Try again."},"tr":{"phone":"Telefon numarası","joined":"Üyelik tarihi","orders":"Siparişler","points":"Sadakat puanı","payments":"Ödemeler","discounts":"İndirimler","noPay":"Gerçek ödeme yapılmadı.","offer":"Örnek indirim kodu","noOffer":"Etkin indirim yok.","used":"Kullanılan indirimler","show":"Numarayı göster","hide":"Numarayı gizle","demo":"Demo hesap · yerel veriler","history":"Sipariş geçmişi","empty":"Henüz siparişiniz yok.","detail":"Sipariş ayrıntıları","total":"Sipariş toplamı","sample":"Örnek sipariş","bundle":"Yalnızca belirtilen ürün paketi için","unavailable":"İndirim bilgileri kullanılamıyor.","note":"Notlar","offline":"Çevrimiçi sipariş ve ödeme geçmişi henüz bağlı değil.","loading":"Hesap kontrol ediliyor…","retry":"Tekrar dene","logoutError":"Çıkış yapılamadı. Tekrar deneyin."},"ar":{"phone":"رقم الهاتف","joined":"عضو منذ","orders":"الطلبات","points":"نقاط الولاء","payments":"المدفوعات","discounts":"الخصومات","noPay":"لم تُجرَ مدفوعات حقيقية.","offer":"رمز خصم تجريبي","noOffer":"لا توجد خصومات فعالة.","used":"الخصومات المستخدمة","show":"إظهار الرقم","hide":"إخفاء الرقم","demo":"حساب تجريبي · بيانات محلية","history":"سجل الطلبات","empty":"لا توجد طلبات بعد.","detail":"تفاصيل الطلب","total":"إجمالي الطلب","sample":"طلب تجريبي","bundle":"لمجموعة المنتجات المحددة فقط","unavailable":"معلومات الخصم غير متاحة.","note":"ملاحظات","offline":"سجل الطلبات والمدفوعات عبر الإنترنت غير متصل بعد.","loading":"جارٍ التحقق من الحساب…","retry":"إعادة المحاولة","logoutError":"تعذر تسجيل الخروج. حاول مجددًا."}};
+  const profileWords=locale=>profileCopy[locale]||profileCopy.fa;
+  function profileNode(tag,value,cls){const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;}
+  function renderIdentity(host,member,locale){
+    const w=profileWords(locale),el=profileNode;
+    const name=String(member.name||member.displayName||'').trim();
+    const identity=el('section',null,'r27-profile-identity'),avatar=el('span',Array.from(name)[0]||'R','r27-profile-avatar'),copy=el('div',null,'profile-identity-copy');
+    avatar.setAttribute('aria-hidden','true');avatar.dir='auto';
+    const title=el('strong',name);title.dir='auto';copy.append(title);
+    if(typeof member.phone==='string'&&/^\+?[0-9]{7,15}$/.test(member.phone)){
+      const row=el('div',null,'profile-phone-row'),number=el('span',null,'profile-phone'),toggle=el('button',w.show,'profile-phone-toggle');
+      const masked=member.phone.slice(0,3)+'••••'+member.phone.slice(-3);number.dir='ltr';number.textContent=masked;toggle.type='button';toggle.setAttribute('aria-pressed','false');
+      toggle.addEventListener('click',()=>{const visible=toggle.getAttribute('aria-pressed')==='true';number.textContent=visible?masked:member.phone;toggle.textContent=visible?w.show:w.hide;toggle.setAttribute('aria-pressed',String(!visible));});
+      row.append(number,toggle);copy.append(row);
+    }
+    const date=new Date(member.createdAt);
+    if(member.createdAt&&Number.isFinite(date.getTime()))copy.append(el('small',w.joined+' · '+new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(date)));
+    identity.append(avatar,copy);host.append(identity);
   }
-  host.append(el('h3',w[4]),el('p',w[6],'ramen-contact-note'),el('h3',w[5]));
-  let cfg;try{cfg=model.settings(localStorage);}catch{}
-  if(cfg?.coupon){const offer=el('article',undefined,'ramen-contact-item');offer.append(el('small',w[7]),el('strong',cfg.coupon+' · '+nf.format(cfg.percent)+'%'));host.append(offer);}else host.append(el('p',w[8],'ramen-contact-note'));
-  const used=member.orders.filter(order=>order.offer);
-  if(used.length){host.append(el('h4',w[9]));for(const order of used){const offer=el('article',undefined,'ramen-contact-item');offer.append(el('small',new Date(order.createdAt).toLocaleDateString(lang())),el('strong',order.offer.code+' · '+nf.format(order.offer.percent)+'%'));host.append(offer);}}
+  function profileSection(host,title){
+    const section=profileNode('section',null,'profile-section');section.append(profileNode('h3',title));host.append(section);return section;
   }
-  window.RomanoCustomerPanels=Object.freeze({render,renderDemoProfile});
+  function renderDemoProfile(host,member,{model,lang}){
+    const locale=lang(),w=profileWords(locale),nf=new Intl.NumberFormat(locale),el=profileNode;
+    const money=(amount,currency)=>window.OnlineMenuMoney?window.OnlineMenuMoney.formatCatalog(amount,{currency:currency||'IRT',language:locale}):nf.format(amount);
+    const date=value=>new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+    renderIdentity(host,member,locale);
+    host.append(el('p',w.demo,'profile-mode'));
+    const stats=el('section',null,'r27-profile-stats');
+    for(const [label,value] of [[w.orders,member.orders.length],[w.points,model.pointsFor(member)]]){
+      const box=el('div');box.append(el('small',label),el('strong',nf.format(value)));stats.append(box);
+    }host.append(stats);
+    const history=profileSection(host,w.history),orders=[...member.orders].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+    if(!orders.length)history.append(el('p',w.empty,'profile-empty'));
+    for(const order of orders){
+      const card=el('article',null,'ramen-contact-item profile-order'),top=el('div',null,'profile-order-top'),stamp=el('div',null,'profile-order-stamp'),amount=el('strong',money(order.total,order.currency));
+      stamp.append(el('small',w.sample),el('time',date(order.createdAt)));stamp.lastChild.dateTime=order.createdAt;amount.dir='auto';top.append(stamp,amount);
+      const details=el('details',null,'profile-order-details'),summary=el('summary',w.detail+' · '+nf.format(order.items.reduce((n,i)=>n+i.quantity,0)));
+      const items=el('div',null,'profile-order-items');
+      for(const item of order.items){
+        const row=el('div',null,'profile-order-line'),name=el('span',(window.ROMANO_I18N?.displayBrand(item.name)||item.name)+' × '+nf.format(item.quantity));name.dir='auto';
+        row.append(name,el('span',money(item.price*item.quantity,order.currency)));items.append(row);
+        if(item.note){const note=el('p',item.note,'hp-history-notes');note.dir='auto';items.append(note);}
+      }
+      if(order.notes){const note=el('p',w.note+': '+order.notes,'hp-history-notes');note.dir='auto';items.append(note);}
+      if(order.offer)items.append(el('p',w.discounts+': '+money(order.offer.discount,order.currency),'profile-order-discount'));
+      details.append(summary,items);card.append(top,details);history.append(card);
+    }
+    const payments=profileSection(host,w.payments);payments.append(el('p',w.noPay,'profile-empty'));
+    const discounts=profileSection(host,w.discounts);let cfg;
+    try{cfg=model.settings(localStorage);}catch{discounts.append(el('p',w.unavailable,'profile-empty')); }
+    if(cfg?.coupon){
+      const offer=el('div',null,'profile-offer'),code=el('strong',cfg.coupon);code.dir='ltr';offer.append(el('small',w.offer),code,el('span',new Intl.NumberFormat(locale,{style:'percent'}).format(cfg.percent/100)));
+      if(cfg.bundle.length)offer.append(el('small',w.bundle));discounts.append(offer);
+    }else if(cfg)discounts.append(el('p',w.noOffer,'profile-empty'));
+    const used=orders.filter(o=>o.offer);
+    if(used.length){discounts.append(el('h4',w.used));for(const order of used){const offer=el('div',null,'profile-offer'),code=el('strong',order.offer.code);code.dir='ltr';offer.append(el('small',date(order.createdAt)),code,el('span',money(order.offer.discount,order.currency)));discounts.append(offer);}}
+  }
+  window.RomanoCustomerPanels=Object.freeze({render,renderDemoProfile,renderIdentity,profileWords});
 })();
