@@ -562,7 +562,7 @@
   }
   function add(id, quantity = 1) {
     const item = product(id);
-    if (!item || submitting || !Number.isSafeInteger(quantity) || quantity < 1) return false;
+    if (!item || !(item.price > 0) || submitting || !Number.isSafeInteger(quantity) || quantity < 1) return false;
     const previous = Number(cart[id] || 0);
     if (quantity > 99 - previous) { showAddFeedback(item, false); return false; }
     demoOrderSaved=false;
@@ -756,7 +756,7 @@
     modalSelection=Math.min(Math.max(1,available),modalSelection);
     const number=new Intl.NumberFormat(lang()),status=document.querySelector(".modal-in-cart");
     addButton.hidden=!item;control.hidden=!item;
-    addButton.disabled=!item||submitting||available<1;
+    addButton.disabled=!item||!(item.price>0)||submitting||available<1;
     addButton.querySelector(".modal-add-label").textContent=available<1?words.limit:words.add;
     addButton.querySelector(".modal-add-total").textContent=item&&available>0?money(item.price*modalSelection):"";
     control.setAttribute("aria-label",words.quantity);
