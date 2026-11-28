@@ -639,48 +639,24 @@ function renderRestaurantInformation() {
     );
 
 
-    DOM.restaurantPhone.forEach(
-        element => {
-
-            const phone =
-                restaurantConfig.phone || "";
-
-
-            element.textContent =
-                phone;
-
-            element.removeAttribute("href");
-
-            if (["public", "offline"].includes(menuDataMode) && /^\+?[\d\s().-]{5,25}$/.test(phone)) {
-                element.href =
-                    `tel:${phone.replace(/[^+\d]/g, "")}`;
-            }
-
-        }
-    );
-
-
-    DOM.restaurantInstagram.forEach(
-        element => {
-
-            const instagram =
-                getSafeExternalUrl(restaurantConfig.instagram);
-
-            element.removeAttribute("href");
-            element.removeAttribute("target");
-            element.removeAttribute("rel");
-
-            if (instagram && ["public", "offline"].includes(menuDataMode)) {
-                element.href =
-                    instagram;
-                element.target =
-                    "_blank";
-                element.rel =
-                    "noopener noreferrer";
-            }
-
-        }
-    );
+    DOM.restaurantPhone.forEach(element=>{
+        const phone=String(restaurantConfig.phone||"").trim();
+        element.textContent=phone;
+        element.removeAttribute("href");
+        const number=restaurantDialDestination(phone);
+        if(number)element.href=number;
+        const row=element.closest(".footer-contact-row");if(row)row.hidden=!phone;
+    });
+    DOM.restaurantAddress.forEach(element=>{const row=element.closest(".footer-contact-row");if(row)row.hidden=!element.textContent.trim();});
+    DOM.restaurantInstagram.forEach(element=>{
+        const instagram=getSafeExternalUrl(restaurantConfig.instagram);
+        element.removeAttribute("href");
+        element.removeAttribute("target");element.removeAttribute("rel");
+        if(instagram&&["demo","public","offline"].includes(menuDataMode)){element.href=instagram;element.target="_blank";element.rel="noopener noreferrer";}
+        const social=element.closest(".footer-social");if(social)social.hidden=!element.hasAttribute("href");
+    });
+    const contact=document.querySelector(".footer-contact");
+    if(contact)contact.hidden=[...contact.querySelectorAll(".footer-contact-row")].every(row=>row.hidden);
 
 }
 
@@ -688,6 +664,12 @@ function renderRestaurantInformation() {
 /* =========================================================
    08. CATEGORIES
 ========================================================= */
+
+function restaurantDialDestination(raw){
+    const value=String(raw||"").trim(),number=value.replace(/[^+\d]/g,"");
+    if(!/^[+\d\s().-]{5,25}$/.test(value)||!/^\+?[0-9]{7,15}$/.test(number)||/^(?:\+98|0)31[0]+$/.test(number))return "";
+    return ["demo","public","offline"].includes(menuDataMode)?"tel:"+number:"";
+}
 
 function renderCategories() {
 

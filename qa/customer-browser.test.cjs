@@ -397,7 +397,7 @@ async function ready(p){
    await sheet.waitFor({state:'visible'});await p.keyboard.press('Escape');
    await sheet.waitFor({state:'hidden'});
   }
-  await card.locator('.product-image-wrapper').click({position:{x:100,y:80}});
+  await card.click({position:{x:100,y:80}});
   await sheet.waitFor({state:'visible'});await p.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
   await button.focus();await button.press('Enter');await p.waitForTimeout(450);const modal=await p.locator('.product-modal .modal-container').boundingBox();assert.ok(modal);assert.ok(Math.abs((modal.y+modal.height)-844)<2,JSON.stringify(modal));await p.keyboard.press('Escape');
   await favorite.click();assert.equal(await sheet.getAttribute('aria-hidden'),'true');await favorite.click();
@@ -856,7 +856,8 @@ async function ready(p){
    assert.equal(await text('.footer-brand p'),e.footerBrand,lang+' footer brand');
    const headings=p.locator('.site-footer .footer-heading');
    assert.equal((await headings.nth(0).innerText()).trim(),e.contact,lang+' footer contact heading');
-   assert.equal((await headings.nth(1).innerText()).trim(),e.follow,lang+' footer social heading');
+   assert.equal((await headings.nth(1).textContent()).trim(),e.follow,lang+' footer social heading');
+   assert.equal(await p.locator('.footer-social').isHidden(),!Boolean(await p.locator('[data-restaurant-instagram]').getAttribute('href')));
    if(dir==='rtl')assert.ok(['normal','0px'].includes(await headings.first().evaluate(n=>getComputedStyle(n).letterSpacing)),lang+' footer heading must not use Latin tracking');
    assert.equal((await text('.footer-bottom span')),e.powered,lang+' footer attribution');
    const creator=p.locator('.footer-creator');
@@ -866,6 +867,15 @@ async function ready(p){
    assert.match(await creator.getAttribute('rel'),/\bnoopener\b/);
    assert.match(await creator.getAttribute('rel'),/\bnoreferrer\b/);
    assert.equal(await p.locator('.site-footer .footer-main').evaluate(n=>getComputedStyle(n).direction),dir,lang+' footer direction');
+   for(const width of [320,390,1440]){
+    await p.setViewportSize({width,height:844});await p.locator('.footer-bottom').scrollIntoViewIfNeeded();
+    const g=await p.locator('.site-footer').evaluate(n=>{const r=s=>n.querySelector(s).getBoundingClientRect(),mark=r('.footer-brand-mark'),name=r('.footer-logo'),tag=r('.footer-brand p');return{mark:mark.toJSON(),name:name.toJSON(),tag:tag.toJSON(),overflow:n.scrollWidth>n.clientWidth,credit:r('.footer-creator').bottom,nav:document.querySelector('.ramen-bottom-nav').getBoundingClientRect().top};});
+    assert.equal(g.overflow,false,lang+'/'+width+' footer overflow');
+    assert.ok(Math.abs(g.name.top-g.mark.top)<20&&g.tag.top>=g.name.top,JSON.stringify(g));
+    if(dir==='rtl')assert.ok(g.mark.left>=g.name.right-1);else assert.ok(g.mark.right<=g.name.left+1);
+    if(width<720)assert.ok(g.credit<=g.nav+1,JSON.stringify(g));
+   }
+   await p.setViewportSize({width:390,height:844});
    assert.match(await p.locator('.site-footer').evaluate(n=>getComputedStyle(n).fontFamily),new RegExp(font),lang+' footer font');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,lang+' hero/footer horizontal overflow');
   }

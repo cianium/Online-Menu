@@ -226,15 +226,7 @@
     }
     return {table:window.ROMANO_I18N.displayBrand(tableSession?.table?.name || tableSession?.table?.code || ""),code:""};
   }
-  function restaurantDialUrl(){
-    const raw=String(restaurantConfig?.phone||"").trim();
-    if(!/^[+\d\s().-]{5,25}$/.test(raw))return "";
-    const number=raw.replace(/[^+\d]/g,"");
-    // The bundled fictitious number must never launch a call.
-    if(!/^\+?[1-9]\d{6,14}$/.test(number)&&!/^0\d{7,14}$/.test(number))return "";
-    if(isDemo()&&/^(?:\+98|0)31[0]+$/.test(number))return "";
-    return ["demo","public","offline"].includes(menuDataMode)?"tel:"+number:"";
-  }
+  function restaurantDialUrl(){return restaurantDialDestination(restaurantConfig?.phone);}
   function dialRestaurant(){
     const url=restaurantDialUrl();if(url)location.href=url;
     else announce((contactWords[lang()]||contactWords.fa).missing);
