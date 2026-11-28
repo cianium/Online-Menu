@@ -176,7 +176,7 @@
         search.setAttribute('aria-expanded','false');
         search.setAttribute('aria-controls','menu-search-panel');
         search.innerHTML = icon('search');
-        controls.querySelector('.menu-icon-actions').append(search);
+        header.querySelector('#romano-language-toggle').after(search);
         const accessibleHeading = document.createElement('div');
         accessibleHeading.className = 'sr-only';
         accessibleHeading.innerHTML = '<h1 id="browse-title"></h1><span id="menu-result-count" role="status" aria-live="polite"></span><p id="browse-hint"></p>';

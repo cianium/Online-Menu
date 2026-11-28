@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r27-panel-lazy`;
+const CACHE_NAME = `${menuCachePrefix}r28-header-card`;
 const CORE_ASSETS = [
   "./",
   "./index.html",

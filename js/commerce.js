@@ -705,20 +705,10 @@
       button.type = "button";
       button.className = "commerce-card-add";
       button.textContent = `+ ${t("add")}`;
+      button.setAttribute("aria-label",t("add")+" — "+item.name);
       button.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); add(card.dataset.productId); });
-      const details = card.querySelector(".product-card-button");
-      const body = card.querySelector(".product-body");
-      if (details && body) {
-        const actions = document.createElement("div");
-        actions.className = "commerce-card-actions";
-        const restoreDetailsFocus = document.activeElement === details;
-        details.before(actions);
-        actions.append(details, button);
-        // Moving a focused node between parents can reset focus in Chromium.
-        if (restoreDetailsFocus && !details.closest("[inert]")) details.focus({preventScroll:true});
-      } else {
-        body?.append(button);
-      }
+      const body=card.querySelector(".product-body");
+      if(body){const actions=document.createElement("div");actions.className="commerce-card-actions";actions.append(button);body.append(actions);}
     });
     const modalContent = document.querySelector(".product-modal .modal-content");
     let modalAdd = modalContent?.querySelector(".commerce-modal-add");

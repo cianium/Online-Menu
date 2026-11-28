@@ -65,8 +65,8 @@ async function ready(p){
   for(const lang of ['fa','ar','en','tr']){
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
    await p.waitForFunction(()=>!document.querySelector('#hero-rating').hidden);
-   assert.equal(await p.locator('.menu-icon-actions #menu-search-toggle').count(),1);
-   assert.equal(await p.locator('.header-container #menu-search-toggle').count(),0);
+   assert.equal(await p.locator('.menu-icon-actions #menu-search-toggle').count(),0);
+   assert.equal(await p.locator('.header-container #menu-search-toggle').count(),1);
    assert.equal(await p.locator('.hero-button-icon').count(),0);
    assert.equal(await rating.locator('.hero-stars span').count(),5);
    assert.equal(await rating.locator('.is-filled').count(),0);
@@ -382,15 +382,15 @@ async function ready(p){
  });
  await p.evaluate(()=>navigateCustomerView("menu"));
   await check('Compact full-bleed product card matches the premium reference and remains accessible',async()=>{
-  const card=cards.first(),button=card.locator('.product-card-button'),favorite=card.locator('[data-favorite-product]');
+  const card=cards.first(),button=card.locator('.product-detail-trigger'),favorite=card.locator('[data-favorite-product]');
   await card.evaluate(node=>node.scrollIntoView({block:'start',behavior:'instant'}));
   assert.ok((await button.textContent()).trim());assert.equal(await button.isVisible(),true);
-  const geometry=await card.evaluate(node=>{const card=node.getBoundingClientRect(),image=node.querySelector('.product-image-wrapper').getBoundingClientRect(),body=node.querySelector('.product-body').getBoundingClientRect(),heading=node.querySelector('.product-heading-row').getBoundingClientRect(),price=node.querySelector('.product-price').getBoundingClientRect(),cta=node.querySelector('.product-card-button').getBoundingClientRect(),heart=node.querySelector('[data-favorite-product]').getBoundingClientRect(),hit=document.elementFromPoint(heart.left+heart.width/2,heart.top+heart.height/2);return{card:{top:card.top,bottom:card.bottom,width:card.width,height:card.height},image:{width:image.width,height:image.height},body:{top:body.top,bottom:body.bottom},heading:{top:heading.top,bottom:heading.bottom},price:{top:price.top,bottom:price.bottom},ctaWidth:cta.width,heartHit:Boolean(hit&&hit.closest('[data-favorite-product]'))}});
+  const geometry=await card.evaluate(node=>{const card=node.getBoundingClientRect(),image=node.querySelector('.product-image-wrapper').getBoundingClientRect(),body=node.querySelector('.product-body').getBoundingClientRect(),heading=node.querySelector('.product-heading-row').getBoundingClientRect(),price=node.querySelector('.product-price').getBoundingClientRect(),cta=node.querySelector('.commerce-card-add').getBoundingClientRect(),heart=node.querySelector('[data-favorite-product]').getBoundingClientRect(),hit=document.elementFromPoint(heart.left+heart.width/2,heart.top+heart.height/2);return{card:{top:card.top,bottom:card.bottom,width:card.width,height:card.height},image:{width:image.width,height:image.height},body:{top:body.top,bottom:body.bottom},heading:{top:heading.top,bottom:heading.bottom},price:{top:price.top,bottom:price.bottom},ctaWidth:cta.width,heartHit:Boolean(hit&&hit.closest('[data-favorite-product]'))}});
   assert.ok(Math.abs(geometry.card.width-geometry.image.width)<=3&&Math.abs(geometry.card.height-geometry.image.height)<=3,JSON.stringify(geometry));
   assert.ok(geometry.card.height/geometry.card.width>=1.3&&geometry.card.height/geometry.card.width<=1.45,JSON.stringify(geometry));
   assert.ok(geometry.card.height<=430&&geometry.body.top>=geometry.card.top-2&&geometry.body.bottom<=geometry.card.bottom+2,JSON.stringify(geometry));
   assert.ok(geometry.price.top<geometry.heading.bottom&&geometry.price.bottom>geometry.heading.top);
-  assert.ok(geometry.ctaWidth>geometry.card.width*.25);assert.equal(geometry.heartHit,true);
+  assert.ok(geometry.ctaWidth>geometry.card.width*.8);assert.equal(await card.locator('.product-card-button').count(),0);assert.equal(await card.locator('.commerce-card-actions button').count(),1);assert.equal(geometry.heartHit,true);
   await button.click();await p.waitForTimeout(450);const modal=await p.locator('.product-modal .modal-container').boundingBox();assert.ok(modal);assert.ok(Math.abs((modal.y+modal.height)-844)<2,JSON.stringify(modal));await p.keyboard.press('Escape');
  });
  await check('Product card metadata and modal close control follow RTL/LTR direction',async()=>{
@@ -402,7 +402,7 @@ async function ready(p){
    const categoryLabel=cards.first().locator('.product-category');
    assert.equal(await categoryLabel.evaluate(node=>getComputedStyle(node).direction),expected[lang],lang+' product category direction');
    if(expected[lang]==='rtl')assert.ok(['normal','0px'].includes(await categoryLabel.evaluate(node=>getComputedStyle(node).letterSpacing)),lang+' product category must not use Latin tracking');
-   await cards.first().locator('.product-card-button').click();
+   await cards.first().locator('.product-detail-trigger').click();
    assert.equal(await p.locator('.rv4-back-top').evaluate(node=>getComputedStyle(node).visibility),'hidden',lang+' back-to-top must be hidden while modal is open');
    assert.equal(await p.locator('.rv4-back-top').evaluate(node=>getComputedStyle(node).pointerEvents),'none',lang+' back-to-top must not intercept modal interaction');
    const geometry=await p.locator('.product-modal .modal-container').evaluate(container=>{
@@ -418,7 +418,7 @@ async function ready(p){
  await check('Product share excludes table and payment context in all four languages',async()=>{
   for(const lang of ['fa','ar','en','tr']){
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
+   await cards.first().locator('.product-detail-trigger').click();
    const original=await p.evaluate(()=>{
     const original=location.href;
     const url=new URL(original);
@@ -447,7 +447,7 @@ async function ready(p){
   const failure={fa:'کپی نشد؛ دوباره تلاش کنید',ar:'تعذر النسخ؛ حاول مجددًا',en:'Copy failed; try again',tr:'Kopyalanamadı; tekrar deneyin'};
   for(const lang of ['fa','ar','en','tr']){
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang);
-   await cards.first().locator('.product-card-button').click();
+   await cards.first().locator('.product-detail-trigger').click();
    await p.evaluate(()=>{
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});
     document.execCommand=()=>{window.__qaCopied=document.activeElement.value;return true;};
@@ -543,7 +543,7 @@ async function ready(p){
    await p.locator('#menu-filter-toggle').click();await back('#menu-filter-panel','hidden');
    await p.locator('#ramen-header-cart').click();await back('#commerce-drawer','aria');
    const trigger=p.locator('[data-ramen-nav="contact"]');await trigger.focus();await trigger.press('Space');await back('#ramen-contact-dialog','dialog');
-   await cards.first().locator('.product-card-button').click();await back('#product-modal','aria');
+   await cards.first().locator('.product-detail-trigger').click();await back('#product-modal','aria');
    assert.equal(await p.evaluate(()=>location.pathname+location.search),original);
    assert.doesNotMatch(await p.evaluate(()=>location.hash),/^#product-/);
   }
@@ -618,7 +618,7 @@ async function ready(p){
  });
  await check('Every featured dish uses the shared card renderer without duplication',async()=>{
   assert.equal(await p.locator('#signature-dish').count(),0);
-  assert.equal(await p.locator('#featured-products .product-card .product-card-button').count(),await p.locator('#featured-products .product-card').count());
+  assert.equal(await p.locator('#featured-products .product-card .product-detail-trigger').count(),await p.locator('#featured-products .product-card').count());
   assert.equal(await p.locator('#featured-products .product-card .commerce-card-add').count(),await p.evaluate(()=>getFeaturedProducts().filter(product=>product.price>0).length));
   const ids=await p.evaluate(()=>[document.querySelector('[data-signature-product]')?.dataset.signatureProduct,...Array.from(document.querySelectorAll('#featured-products .product-card'),n=>n.dataset.productId)].filter(Boolean));
   assert.equal(ids.length,new Set(ids).size);assert.equal(ids.length,await p.evaluate(()=>getFeaturedProducts().length));
@@ -630,15 +630,15 @@ async function ready(p){
   await resetFilters();assert.equal(await cards.count(),21);
  });
  await check('Modal focus, inert background, Escape and URL restoration',async()=>{
-  await cards.first().locator('.product-card-button').click();assert.match(await p.evaluate(()=>location.hash),/^#product-/);
+  await cards.first().locator('.product-detail-trigger').click();assert.match(await p.evaluate(()=>location.hash),/^#product-/);
   assert.equal(await p.locator('#main-content').evaluate(n=>n.inert),true);
   await p.waitForFunction(()=>document.activeElement.classList.contains('modal-close'));
   await p.keyboard.press('Shift+Tab');assert.equal(await p.locator('.product-modal').evaluate(n=>n.contains(document.activeElement)),true);
   await p.keyboard.press('Tab');assert.equal(await p.locator('.modal-close').evaluate(n=>n===document.activeElement),true);
   await p.keyboard.press('Escape');assert.equal(await p.locator('.product-modal').getAttribute('aria-hidden'),'true');assert.equal(await p.locator('#main-content').evaluate(n=>n.inert),false);assert.doesNotMatch(await p.evaluate(()=>location.hash),/^#product-/);
-  assert.equal(await cards.first().locator('.product-card-button').evaluate(n=>n===document.activeElement),true);
+  assert.equal(await cards.first().locator('.product-detail-trigger').evaluate(n=>n===document.activeElement),true);
   // The explicit opener must also survive a DOM replacement during a catalog refresh.
-  const button=cards.first().locator('.product-card-button');
+  const button=cards.first().locator('.product-detail-trigger');
   const id=await cards.first().getAttribute('data-product-id');
   await button.focus();await button.press('Enter');
   await p.waitForFunction(()=>document.activeElement.classList.contains('modal-close'));
@@ -646,7 +646,7 @@ async function ready(p){
   const updatedCard=p.locator('#menu .product-card[data-product-id="'+id+'"]');
   assert.equal(await updatedCard.locator('.commerce-card-add').count(),1,'cart action rebuilt synchronously');
   await p.keyboard.press('Escape');
-  const updatedButton=updatedCard.locator('.product-card-button');
+  const updatedButton=updatedCard.locator('.product-detail-trigger');
   assert.equal(await updatedButton.evaluate(n=>n===document.activeElement),true,'focus restored after catalog render');
   // Wait two rendering frames to verify no delayed reparenting steals focus.
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -676,6 +676,8 @@ async function ready(p){
    assert.equal(await p.locator('#ramen-header-cart').getAttribute('aria-label'),labels.cartAria);
    const headerBoxes=await p.locator('.header-container .brand, #romano-language-toggle, #menu-search-toggle, #ramen-header-cart, #menu-toggle').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {name:node.className||node.id,left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};}));
    assert.equal(headerBoxes.length,5,JSON.stringify(headerBoxes));
+   assert.ok(headerBoxes.every(box=>Math.abs(box.top-headerBoxes[1].top)<12),'All upper controls must share a row');
+   assert.ok(headerBoxes.slice(1).every(box=>box.width>=43.5&&box.height>=43.5),'Touch targets must be at least 44px');
    const hamburger=await p.locator('#menu-toggle').evaluate(button=>{const b=button.getBoundingClientRect();return {button:{x:b.x,y:b.y,w:b.width,h:b.height},lines:[...button.children].map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})};});
    assert.equal(hamburger.lines.length,3);
    for(const line of hamburger.lines){assert.ok(Math.abs(line.w-18)<1&&Math.abs(line.h-2)<1);assert.ok(Math.abs(line.x+line.w/2-hamburger.button.x-hamburger.button.w/2)<1);}
@@ -704,7 +706,7 @@ async function ready(p){
    assert.ok(await p.locator('#rv4-menu-search').getAttribute('placeholder'));
    await p.evaluate(()=>navigateCustomerView("menu",{focus:false}));
     const bounds=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));assert.ok(bounds.every(w=>w>125),`Readable card widths ${lang}/${width}: ${bounds}`);
-   await cards.first().locator('.product-card-button').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await p.keyboard.press('Escape');
+   await cards.first().locator('.product-detail-trigger').click();assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await p.keyboard.press('Escape');
   }
   for(const [lang,width]of [['fa',390],['en',1440],['ar',390],['tr',390]]){
    await p.setViewportSize({width,height:1000});await p.evaluate(l=>ROMANO_I18N.setLanguage(l),lang);
@@ -713,7 +715,7 @@ async function ready(p){
    await p.evaluate(()=>navigateCustomerView("menu",{focus:false}));await p.waitForTimeout(200);
    await p.screenshot({path:path.join(out,`customer-menu-${lang}-${width}.png`)});
    if((lang==='fa'&&width===390)||(lang==='en'&&width===1440)){
-    await cards.first().locator('.product-card-button').click();await p.locator('.product-modal').waitFor({state:'visible'});await p.waitForTimeout(250);
+    await cards.first().locator('.product-detail-trigger').click();await p.locator('.product-modal').waitFor({state:'visible'});await p.waitForTimeout(250);
     await p.screenshot({path:path.join(out,`customer-product-modal-${lang}-${width}.png`)});
     await p.locator('.product-modal .modal-close').click();
     await p.locator('.product-modal').waitFor({state:'hidden'});
@@ -730,7 +732,7 @@ async function ready(p){
   }
  });
  await check('Demo cross-tab changes remove unavailable open product',async()=>{
-  const id=await cards.first().getAttribute('data-product-id');await cards.first().locator('.product-card-button').click();
+  const id=await cards.first().getAttribute('data-product-id');await cards.first().locator('.product-detail-trigger').click();
   const other=await ctx.newPage();await other.goto(base);await ready(other);
   await other.evaluate(id=>localStorage.setItem('romano_products',JSON.stringify(menuProducts.map(x=>x.id===id?{...x,active:false}:x))),id);
   await p.waitForFunction(()=>document.querySelectorAll('#menu .product-card').length===20);
