@@ -177,6 +177,9 @@ const readyCustomer = async page => {
     for(const lang of ['fa','ar','tr','en']){
       await entry.locator('select').selectOption(lang);
       assert.equal(await customer.locator('html').getAttribute('dir'),['fa','ar'].includes(lang)?'rtl':'ltr');
+      assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand img[alt="RAMEN"]').count(),1);
+      assert.equal(await entry.locator('.customer-entry-top .customer-entry-brand strong, .customer-entry-top .customer-entry-eyebrow').count(),0);
+      assert.ok((await entry.locator('.customer-entry-top select').getAttribute('aria-label')).trim());
       await customer.setViewportSize({width:320,height:844});
       assert.ok(await entry.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     }
