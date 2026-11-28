@@ -268,6 +268,7 @@ html[dir="ltr"] .main-navigation.is-open .navigation-inner { transform:translate
 .site-footer .footer-column {min-width:0;}
 .site-footer .footer-bottom {border-block-start:1px solid #ffffff12;}
 @media(prefers-reduced-motion:reduce) {
+  .customer-entry-panel,.main-navigation .navigation-inner {animation:none!important;transition:none!important;}
 }
 
 /* R14 — coherent full-screen navigation, unified cards, focused modal and cart. */
@@ -352,8 +353,6 @@ html[dir] .main-navigation.is-open .navigation-inner {transform:translateX(0)!im
 .product-modal .modal-title {margin-block-start:8px;font-size:clamp(30px,4vw,48px);line-height:1.2;}
 .product-modal .modal-description {margin-block-start:16px;font-size:15px;line-height:1.85;color:#e3d8c9;}
 .product-modal .modal-meta {margin-block-start:20px;padding-block:14px;border-block:1px solid #ffffff12;font-size:14px;}
-.product-modal .rv4-modal-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block-start:18px;padding-block-start:0;border:0;}
-.product-modal .rv4-modal-action {min-height:44px;border-radius:12px;}
 .product-modal .commerce-modal-add {min-height:52px;margin-block-start:12px;border-radius:14px;font-size:14px;}
 .product-modal .modal-favorite-row {margin-block-start:12px;justify-content:flex-start;}
 .product-modal .modal-close {inset-block-start:14px;inset-inline-start:14px;inline-size:44px;block-size:44px;border-color:#ffffff40;background:#0b0806d9;backdrop-filter:blur(8px);}
@@ -437,15 +436,13 @@ html[dir] .hero-button {inline-size:max-content;width:fit-content;min-inline-siz
 /* Detail sheet: primary action and favorite on one row, utilities below. */
 .product-modal .modal-container {border-radius:24px;background:linear-gradient(145deg,#211a13,#100d0a);}
 .product-modal .modal-content {display:grid;grid-template-columns:minmax(0,1fr) 44px;align-content:center;align-items:center;gap:10px;padding:clamp(20px,3vw,36px);}
-.product-modal .modal-content > :is(.modal-category,.modal-title,.modal-description,.modal-meta,.rv4-modal-actions) {grid-column:1/-1;margin:0;}
+.product-modal .modal-content > :is(.modal-category,.modal-title,.modal-description,.modal-meta) {grid-column:1/-1;margin:0;}
 .product-modal .modal-category {justify-self:start;border:1px solid #d6ae7045;border-radius:999px;padding:4px 9px;color:#efca91;}
 .product-modal .modal-title {font-size:clamp(26px,3vw,38px);line-height:1.25;}
 .product-modal .modal-meta {color:#f4d79d;padding-block:10px;border-block:1px solid #d6ae7030;}
 .product-modal .commerce-modal-add {grid-column:1;grid-row:5;min-height:44px;margin:0;padding:9px 12px;border-radius:12px;}
 .product-modal .modal-favorite-row {grid-column:2;grid-row:5;margin:0;display:grid;place-items:center;}
 .product-modal .modal-favorite-row .menu-favorite {position:static;inline-size:44px;block-size:44px;}
-.product-modal .rv4-modal-actions {grid-row:6;gap:6px;}
-.product-modal .rv4-modal-action {min-height:44px;font-size:12px;padding:7px 10px;border-radius:10px;}
 @media(max-width:720px){.product-modal .modal-container{border-radius:24px 24px 0 0;grid-template-rows:auto auto;}.product-modal .modal-image-wrapper{aspect-ratio:16/10;max-block-size:36dvh;}.product-modal .modal-content{align-content:start;padding:16px 16px calc(16px + env(safe-area-inset-bottom));gap:9px;}.product-modal .modal-title{font-size:clamp(24px,6vw,30px);}.product-modal .modal-description{font-size:14px;}}
 /* Footer: compact brand, contact and social surfaces. */
 .site-footer {background:radial-gradient(ellipse at 20% 0,#39271855,transparent 60%),#100d0a;border-block-start:1px solid #d6ae7040;}
@@ -633,11 +630,11 @@ html[dir] .hero-section>.hero-button{grid-row:2;align-self:end;justify-self:cent
 
 /* R27 — compact cart controls, expanded account page and card-like product preview. */
 #commerce-drawer .cart-trash{color:#e1a096;border-color:#e1a09655;background:#d77b7410}
-.cart-trash svg,.rv4-modal-action svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cart-trash svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #commerce-drawer .commerce-item.is-zero{border-style:solid}
 #commerce-drawer .hp-cart-context[hidden],#hp-cart-context[hidden],.modal-cart-quantity[hidden],.commerce-modal-add[hidden]{display:none!important}
 .product-modal .modal-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.r27-modal-rating{color:#d6ae70;letter-spacing:2px}.r27-modal-price{font-size:clamp(16px,4vw,24px);color:#f2d29a}
-.product-modal .modal-cart-quantity{grid-column:1;grid-row:5;margin:0;justify-content:space-between;min-height:44px;border-radius:12px;background:#ffffff08;padding-inline:4px}.modal-cart-quantity button{min-width:44px;min-height:44px}.product-modal .rv4-modal-actions{display:flex;justify-content:flex-start;gap:8px}.product-modal .rv4-modal-action{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0}
+.product-modal .modal-cart-quantity{grid-column:1;grid-row:5;margin:0;justify-content:space-between;min-height:44px;border-radius:12px;background:#ffffff08;padding-inline:4px}.modal-cart-quantity button{min-width:44px;min-height:44px}
 .product-modal .modal-image-wrapper{border-radius:18px;overflow:hidden;margin:8px;}.product-modal .modal-content{gap:10px}
 @media(max-width:720px){.product-modal .modal-image-wrapper{max-block-size:34dvh;aspect-ratio:16/10;margin:8px 8px 0}.product-modal .modal-title{font-size:clamp(22px,6vw,30px)}}
 @media(prefers-reduced-motion:no-preference){.cart-trash{animation:customer-enter .16s ease-out}}
