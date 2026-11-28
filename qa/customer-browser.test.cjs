@@ -868,7 +868,8 @@ async function ready(p){
    assert.match(await creator.getAttribute('rel'),/\bnoreferrer\b/);
    assert.equal(await p.locator('.site-footer .footer-main').evaluate(n=>getComputedStyle(n).direction),dir,lang+' footer direction');
    for(const width of [320,390,1440]){
-    await p.setViewportSize({width,height:844});await p.locator('.footer-bottom').scrollIntoViewIfNeeded();
+    await p.setViewportSize({width,height:844});
+    await p.evaluate(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});});
     const g=await p.locator('.site-footer').evaluate(n=>{const r=s=>n.querySelector(s).getBoundingClientRect(),mark=r('.footer-brand-mark'),name=r('.footer-logo'),tag=r('.footer-brand p');return{mark:mark.toJSON(),name:name.toJSON(),tag:tag.toJSON(),overflow:n.scrollWidth>n.clientWidth,credit:r('.footer-creator').bottom,nav:document.querySelector('.ramen-bottom-nav').getBoundingClientRect().top};});
     assert.equal(g.overflow,false,lang+'/'+width+' footer overflow');
     assert.ok(Math.abs(g.name.top-g.mark.top)<20&&g.tag.top>=g.name.top,JSON.stringify(g));

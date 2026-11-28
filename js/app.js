@@ -649,7 +649,7 @@ function renderRestaurantInformation() {
     });
     DOM.restaurantAddress.forEach(element=>{const row=element.closest(".footer-contact-row");if(row)row.hidden=!element.textContent.trim();});
     DOM.restaurantInstagram.forEach(element=>{
-        const instagram=getSafeExternalUrl(restaurantConfig.instagram);
+        const instagram=/^https?:\/\//i.test(String(restaurantConfig.instagram||"").trim())?getSafeExternalUrl(restaurantConfig.instagram):"";
         element.removeAttribute("href");
         element.removeAttribute("target");element.removeAttribute("rel");
         if(instagram&&["demo","public","offline"].includes(menuDataMode)){element.href=instagram;element.target="_blank";element.rel="noopener noreferrer";}
