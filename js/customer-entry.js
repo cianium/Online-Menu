@@ -115,7 +115,7 @@
   const member=current();
   if(!member){const button=text('button','join','feedback-save');button.type='button';button.addEventListener('click',()=>{closePanel();open();});host.append(text('p','notice','ramen-contact-note'),button);return true;}
   window.RomanoCustomerPanels.renderDemoProfile(host,member,{model,lang,el,text});
-  const logout=text('button','logout','feedback-save');logout.type='button';logout.addEventListener('click',()=>{try{model.signOut(sessionStorage);}catch{}closePanel();announce();});host.append(logout);return true;
+  const logout=text('button','logout','feedback-save profile-logout'),error=el('p','','profile-error');error.setAttribute('role','alert');logout.type='button';logout.addEventListener('click',()=>{if(!host.isConnected||!host.closest('dialog')?.open)return;logout.disabled=true;error.textContent='';try{model.signOut(sessionStorage);if(model.active(localStorage,sessionStorage))throw Error('SIGN_OUT');}catch{logout.disabled=false;error.textContent=window.RomanoCustomerPanels.profileWords(lang()).logoutError;return;}host.replaceChildren();closePanel();announce();});host.append(logout,error);return true;
  }
  function scan(){if(demo()&&qr()&&!entered){if(current()){removeMarker();entered=true;}else open(true);}}
  window.addEventListener("popstate",()=>{if(entered&&qr())removeMarker();});
