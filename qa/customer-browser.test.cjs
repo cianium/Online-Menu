@@ -135,10 +135,15 @@ async function ready(p){
    for(const selector of ['.connect-timeline','.connect-chips','.connect-bottom'])assert.equal(await dialog.locator(selector).getAttribute('tabindex'),'0');
    await p.waitForFunction(()=>Boolean(document.querySelector('#connect-message-input'))&&!document.querySelector('#connect-message-input').disabled);
    assert.equal(await dialog.locator('[data-connect-contact],.connect-language,.ramen-contact-item').count(),0);
-   assert.equal(await dialog.locator('.hp-service-action').count(),4);
-   assert.equal(await dialog.locator('.hp-service-action:disabled').count(),4,'no table context must not simulate requests');
+   assert.equal(await dialog.locator('.hp-service-action').count(),1);
+   assert.equal(await dialog.locator('.hp-service-action:disabled').count(),1,'no table context must not simulate requests');
+   assert.equal(await dialog.locator('.connect-chip').count(),1);
+   assert.ok((await dialog.locator('.hp-service-notice').textContent()).trim());
    assert.equal(await dialog.locator('a[href^="tel:"]').count(),0,'sample phone must not initiate a call');
    assert.equal(await dialog.locator('.connect-call').isDisabled(),true);
+   assert.equal(await dialog.locator('.connect-call').isHidden(),true);
+   const geometry=await dialog.evaluate(d=>{const r=n=>n.getBoundingClientRect();const box=r(d),composer=r(d.querySelector('.connect-compose')),send=r(d.querySelector('.connect-send')),waiter=r(d.querySelector('.hp-service-action'));return {width:box.width,scroll:d.scrollWidth,composer:composer.bottom,send:send.width,waiter:waiter.height,viewport:innerHeight};});
+   assert.ok(geometry.scroll<=geometry.width+1&&geometry.composer<=geometry.viewport+1&&geometry.send>=43.99&&geometry.waiter>=43.99,JSON.stringify(geometry));
    assert.equal(await p.locator('[data-restaurant-phone]').evaluate(n=>getComputedStyle(n).direction),'ltr');
    assert.equal(await dialog.locator('[data-contact-feedback]').count(),0);
    assert.equal(await dialog.locator('.connect-compose .connect-send svg').count(),1);
@@ -248,9 +253,11 @@ async function ready(p){
    await p.waitForFunction(()=>!document.querySelector('#connect-message-input')?.disabled);
    await input.fill('   ');
    assert.equal(await dialog.locator('.connect-count').textContent(),'0 / 2000');
+   assert.equal(await dialog.locator('.connect-compose-footer').isHidden(),true);
    assert.equal(await dialog.locator('.connect-send').isDisabled(),true);
    await input.fill('  '+ 'a'.repeat(2000)+'  ');
    assert.equal(await dialog.locator('.connect-count').textContent(),'2000 / 2000');
+   assert.equal(await dialog.locator('.connect-compose-footer').isVisible(),true);
    assert.equal(await dialog.locator('.connect-send').isEnabled(),true);
    await input.fill('a'.repeat(2001));
    assert.equal(await dialog.locator('.connect-send').isDisabled(),true);
@@ -263,6 +270,8 @@ async function ready(p){
    await p.waitForFunction(()=>document.querySelector('.connect-bubble:last-of-type')?.textContent==='<b>Demo chat</b>'||Array.from(document.querySelectorAll('.connect-bubble')).at(-1)?.textContent==='<b>Demo chat</b>');
    assert.equal(await dialog.locator('.connect-bubble').last().textContent(),'<b>Demo chat</b>');
    assert.equal(await dialog.locator('.connect-bubble b').count(),0);
+   assert.equal(await dialog.locator('.connect-message').last().locator('.connect-meta time').count(),1);
+   assert.equal(await dialog.locator('.connect-message').last().locator('.connect-delivery').getAttribute('aria-label'),await p.evaluate(()=>RomanoCustomerChat.words(ROMANO_I18N.language).saved));
    assert.equal(await dialog.locator('.connect-language').count(),0);
    await p.evaluate(l=>ROMANO_I18N.setLanguage(l,false),lang==='en'?'fa':'en');
    await p.waitForFunction(()=>Array.from(document.querySelectorAll('.connect-bubble')).at(-1)?.textContent==='<b>Demo chat</b>');
