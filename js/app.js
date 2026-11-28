@@ -1437,7 +1437,11 @@ function createProductCard(product) {
     );
 
 
-    article.querySelector(".product-image-wrapper").addEventListener("click",()=>openProductModal(product.id,button));
+    article.addEventListener("click",event=>{
+        if(event.defaultPrevented||event.target.closest("button,a,input,select,textarea,label"))return;
+        if(window.getSelection()?.toString())return;
+        openProductModal(product.id,button);
+    });
     return article;
 
 }

@@ -705,7 +705,7 @@
       button.type = "button";
       button.className = "commerce-card-add";
       button.textContent = `+ ${t("add")}`;
-      button.setAttribute("aria-label",t("add")+" — "+item.name);
+      button.setAttribute("aria-label",t("add")+" — "+card.querySelector(".product-name").textContent.trim());
       button.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); add(card.dataset.productId); });
       const body=card.querySelector(".product-body");
       if(body){const actions=document.createElement("div");actions.className="commerce-card-actions";actions.append(button);body.append(actions);}

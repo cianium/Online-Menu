@@ -391,7 +391,17 @@ async function ready(p){
   assert.ok(geometry.card.height<=430&&geometry.body.top>=geometry.card.top-2&&geometry.body.bottom<=geometry.card.bottom+2,JSON.stringify(geometry));
   assert.ok(geometry.price.top<geometry.heading.bottom&&geometry.price.bottom>geometry.heading.top);
   assert.ok(geometry.ctaWidth>geometry.card.width*.8);assert.equal(await card.locator('.product-card-button').count(),0);assert.equal(await card.locator('.commerce-card-actions button').count(),1);assert.equal(geometry.heartHit,true);
-  await button.click();await p.waitForTimeout(450);const modal=await p.locator('.product-modal .modal-container').boundingBox();assert.ok(modal);assert.ok(Math.abs((modal.y+modal.height)-844)<2,JSON.stringify(modal));await p.keyboard.press('Escape');
+  const sheet=p.locator('#product-modal');
+  for(const selector of ['.product-description','.product-price','.product-topline']){
+   await card.locator(selector).click();
+   await sheet.waitFor({state:'visible'});await p.keyboard.press('Escape');
+   await sheet.waitFor({state:'hidden'});
+  }
+  await card.locator('.product-image-wrapper').click({position:{x:100,y:80}});
+  await sheet.waitFor({state:'visible'});await p.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  await button.focus();await button.press('Enter');await p.waitForTimeout(450);const modal=await p.locator('.product-modal .modal-container').boundingBox();assert.ok(modal);assert.ok(Math.abs((modal.y+modal.height)-844)<2,JSON.stringify(modal));await p.keyboard.press('Escape');
+  await favorite.click();assert.equal(await sheet.getAttribute('aria-hidden'),'true');await favorite.click();
+  assert.equal(await sheet.getAttribute('aria-hidden'),'true');
  });
  await check('Product card metadata and modal close control follow RTL/LTR direction',async()=>{
   const expected={fa:'rtl',ar:'rtl',en:'ltr',tr:'ltr'};

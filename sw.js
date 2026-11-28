@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r28-header-card`;
+const CACHE_NAME = `${menuCachePrefix}r28-card-preview`;
 const CORE_ASSETS = [
   "./",
   "./index.html",

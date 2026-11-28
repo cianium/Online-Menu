@@ -727,7 +727,7 @@ html[dir] .hero-section>.hero-button{grid-row:2;align-self:end;justify-self:cent
 /* R28: one purchase action, product title remains an accessible preview trigger. */
 :is(#menu,#featured) .product-detail-trigger{display:block;width:100%;border:0;padding:0;min-height:44px;text-align:start;color:inherit;background:transparent;font:inherit;cursor:pointer;overflow-wrap:anywhere}
 :is(#menu,#featured) .product-name{display:block;overflow:visible}
-:is(#menu,#featured) .product-image-wrapper{cursor:pointer}
+:is(#menu,#featured) .product-card{cursor:pointer}
 :is(#menu,#featured) .product-detail-trigger:focus-visible{outline:2px solid #ebc98e;outline-offset:2px;border-radius:4px}
 :is(#menu,#featured) .product-card .commerce-card-add{width:100%;font-size:13px;min-height:44px}
 #site-header .brand-content{min-width:0}
