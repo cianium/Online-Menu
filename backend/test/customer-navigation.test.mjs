@@ -161,12 +161,16 @@ test('Product modal records explicit opener and restores a refreshed card by pro
 });
 
 
-test('Commerce enhances freshly rendered cards synchronously and preserves focus when wrapping details',()=>{
- const js=read('js/commerce.js');
+test('Commerce enhances rendered cards synchronously without moving their accessible preview controls',()=>{
+ const js=read('js/commerce.js'), app=read('js/app.js');
  assert.match(js,/document\.addEventListener\("romano:catalog-rendered", enhanceProducts\)/);
  assert.match(js,/document\.addEventListener\("romano:product-opened", enhanceProducts\)/);
  assert.doesNotMatch(js,/setTimeout\(enhanceProducts/);
- assert.match(js,/restoreDetailsFocus && !details\.closest\("\[inert\]"\)/);
+ const enhance=js.slice(js.indexOf('function enhanceProducts()'),js.indexOf('const modalContent',js.indexOf('function enhanceProducts()')));
+ assert.match(enhance,/actions\.append\(button\);body\.append\(actions\)/);
+ assert.doesNotMatch(enhance,/product-detail-trigger|product-card-button/);
+ assert.match(app,/event\.target\.closest\("button,a,input,select,textarea,label"\)/);
+ assert.match(app,/openProductModal\(product\.id,button\)/);
 });
 
 test('RAMEN customer presentation maps legacy brand text without changing persisted data',async()=>{
