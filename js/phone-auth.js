@@ -109,9 +109,11 @@
   const guest=()=>{host.replaceChildren(button('login','feedback-save',()=>{closePanel();open();}));};
   async function refresh(){
    status.textContent=w.loading;const before=session;
+   if(profileLogoutPending){const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);return;}
    try{
     const fresh=await request('/auth/me');
-    if(!current()||session!==before||profileLogoutPending)return;
+    if(!current()||session!==before)return;
+    if(profileLogoutPending){const retry=el('button','feedback-save');retry.type='button';retry.textContent=w.retry;retry.onclick=()=>{retry.remove();refresh();};host.append(retry);return;}
     session=fresh;
     if(!fresh?.user){guest();return;}
     host.replaceChildren();panels.renderIdentity(host,fresh.user,language);
