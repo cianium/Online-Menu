@@ -196,12 +196,27 @@
     } catch { branches=[];syncGateway();syncBranchManagement(); }
   }
 
+  function syncDemoGateways(){
+    const host=document.querySelector("#demo-payment-gateways");
+    if(!host)return;
+    const demo=typeof adminDemoMode!=="undefined"&&adminDemoMode&&!window.RomanoAPI?.enabled;
+    host.hidden=!demo;
+    if(demo){const selected=window.RamenCartCheckout.demoGateways();for(const input of host.querySelectorAll("input"))input.checked=selected.includes(input.value);}
+  }
+  function saveDemoGateways(){
+    if(typeof adminDemoMode==="undefined"||!adminDemoMode||window.RomanoAPI?.enabled)return;
+    const host=document.querySelector("#demo-payment-gateways"),status=document.querySelector("#demo-gateway-message");
+    try{window.RamenCartCheckout.saveDemoGateways([...host.querySelectorAll("input:checked")].map(input=>input.value));status.textContent=t("تنظیمات درگاه با موفقیت ذخیره شد.");}
+    catch{status.textContent=t("ذخیره تنظیمات ناموفق بود.");}
+  }
   function syncGateway() {
+    syncDemoGateways();
     const id = document.querySelector("#gateway-branch")?.value;
     const branch = branches.find((item) => item.id === id);
     const form=document.querySelector("#gateway-settings-form");
     const enabled=Boolean(branch&&window.RomanoAPI?.enabled);
     if(form)for(const input of form.querySelectorAll("input,select,button"))input.disabled=!enabled;
+    if(form)form.hidden=typeof adminDemoMode!=="undefined"&&adminDemoMode&&!window.RomanoAPI?.enabled;
     if(!enabled){
       if(form){document.querySelector("#gateway-branch").replaceChildren();document.querySelector("#gateway-merchant-id").value="";document.querySelector("#gateway-active").checked=false;}
       return;
@@ -401,6 +416,7 @@
     document.querySelector("#ops-save-branch")?.addEventListener("click", saveOrderingStatus);
     document.querySelector("#gateway-branch")?.addEventListener("change", syncGateway);
     document.querySelector("#gateway-settings-form")?.addEventListener("submit", saveGateway);
+    document.querySelector("#save-demo-gateways")?.addEventListener("click",saveDemoGateways);
     window.setTimeout(() => { refresh(); loadBranches(); }, 900);
     timer = window.setInterval(() => { if (window.RomanoAPI.enabled && document.querySelector("#page-orders.is-active, #page-dashboard.is-active")) refresh(); }, 10_000);
     window.addEventListener("beforeunload", () => window.clearInterval(timer));
