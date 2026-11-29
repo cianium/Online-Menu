@@ -189,3 +189,8 @@
 .r27-profile-page .profile-error{color:#f1a99d;font-size:13px;margin:0}.r27-profile-page .profile-error:empty{display:none}
 .r27-profile-page :is(button,summary):focus-visible{outline:2px solid #e2c28d;outline-offset:2px}
 @media(max-width:720px){.r27-profile-page[open]{height:100dvh;width:100%;border:0;border-radius:0}.r27-profile-page .ramen-contact-head{padding-block-start:calc(8px + env(safe-area-inset-top))}}
+
+/* Keep the mobile composer inside the actual dialog border box, including safe areas. */
+.ramen-contact-dialog.connect-dialog[open]{box-sizing:border-box;animation:none}
+.connect-dialog .connect-content,.connect-dialog .connect-bottom{box-sizing:border-box;min-block-size:0}
+.connect-dialog .connect-bottom{max-block-size:min(46dvh,100%);overscroll-behavior:contain}
