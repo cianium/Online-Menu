@@ -45,7 +45,7 @@
     const name=el("span","cart-gateway-name"),state=el("small","cart-gateway-state");
     row.append(input,name,state);group.append(row);
    }
-   group.append(el("p","cart-gateway-notice"));methods.after(group);
+   methods.after(group);
   }
   group.hidden=!available||!online.checked;
   group.querySelector("legend").textContent=w.gateway;
@@ -57,7 +57,7 @@
    if(!allowed&&input.checked)input.checked=false;
   }
   if(!group.querySelector("input:checked")&&allowedIds.length)group.querySelector('input[value="'+allowedIds[0]+'"]').checked=true;
-  const notice=group.querySelector(".cart-gateway-notice");notice.hidden=true;notice.textContent="";
+
   const submit=document.querySelector("#commerce-submit");if(submit&&!submitting)submit.textContent=demo?w.submit:online.checked?w.pay:w.order;
  }
  window.addEventListener("storage",event=>{if((event.key===key||event.key===null)&&lastRender?.demo&&document.querySelector("#commerce-drawer.is-open"))render(lastRender);});
@@ -68,6 +68,8 @@
   ar:["تم حفظ الطلب","حُفظ في هذا المتصفح؛ لم يُرسل إلى المطعم ولم يُخصم أي مبلغ.","رقم الطلب","إجمالي الطلب","الكمية"]
  };
  function receipt(host,order,language){
+  if(host.firstElementChild&&host.dataset.receiptKey===order.id+":"+language)return;
+  host.dataset.receiptKey=order.id+":"+language;
   const w=receipts[language]||receipts.fa;
   const nf=new Intl.NumberFormat(language),money=n=>window.OnlineMenuMoney?.formatCatalog(n,{currency:order.currency||"IRT",language})||nf.format(n);
   const mark=el("span","cart-receipt-mark","✓");mark.setAttribute("aria-hidden","true");
