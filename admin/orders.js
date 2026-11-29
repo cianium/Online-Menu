@@ -218,6 +218,7 @@
     const branchId = document.querySelector("#gateway-branch").value;
     const merchantId = document.querySelector("#gateway-merchant-id").value.trim();
     if (!window.RomanoAPI?.enabled || !branches.some(item=>item.id===branchId)) return;
+    if (document.querySelector("#gateway-provider").value!=="zarinpal") return;
     if (!merchantId) { message.textContent = t("برای تغییر تنظیمات، Merchant ID کامل را وارد کنید."); return; }
     try {
       await window.RomanoAPI.saveGateway(branchId, {
