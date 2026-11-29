@@ -854,9 +854,11 @@
       return;
     }
     if (!tableSession) { showMessage(t("scan")); return; }
-    if (document.querySelector('[name="commerce-payment"][value="online"]')?.checked && (!tableSession.paymentOnlineEnabled || document.querySelector('[name="commerce-gateway"]:checked')?.value && document.querySelector('[name="commerce-gateway"]:checked').value!=="zarinpal")) { showMessage(t("paymentError")); return; }
+    const online=document.querySelector('[name="commerce-payment"][value="online"]')?.checked;
+    const provider=document.querySelector('[name="commerce-gateway"]:checked')?.value||"zarinpal";
+    if(online&&(!tableSession.paymentOnlineEnabled||provider!=="zarinpal")){showMessage(t("paymentError"));return;}
     if (typeof menuDataMode === "undefined" || menuDataMode !== "public") { showMessage(t("submitError")); return; }
-    const payment = document.querySelector('input[name="commerce-payment"]:checked')?.value === "online" && tableSession.paymentOnlineEnabled===true ? "online" : "later";
+    const payment=online?"online":"later";
     submitting = true; render(); showMessage("");
     try {
       const draft = {
@@ -903,7 +905,7 @@
     try {
       const response = await fetch("/api/v1/payments/start", {
         method: "POST", credentials: "include", headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ orderId, idempotencyKey:persistentIdempotency(storageKey, "payment", orderId) }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ orderId, provider:"zarinpal", idempotencyKey:persistentIdempotency(storageKey, "payment", orderId) }), signal: AbortSignal.timeout(15000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.data?.redirectUrl) throw new Error(body?.error?.code || "PAYMENT_FAILED");
