@@ -253,7 +253,17 @@ const readyCustomer = async page => {
     await pay.locator('[value=later]').check();
     assert.equal(await gateways.isVisible(),false);
     await pay.locator('[value=online]').check();
+    // Test the presentation's real-mode eligibility without issuing a payment request.
+    await customer.evaluate(()=>RamenCartCheckout.render({language:'en',demo:false,enabled:true,submitting:false}));
+    assert.equal(await gateways.locator('[value=zarinpal]').isChecked(),true);
+    assert.equal(await gateways.locator('[value=sep]').isDisabled(),true);
+    assert.equal(await gateways.locator('[value=zibal]').isDisabled(),true);
+    await customer.evaluate(()=>RamenCartCheckout.render({language:'en',demo:true,enabled:false,submitting:false}));
+    await gateways.locator('[value=zibal]').check();
+    await customer.setViewportSize({width:320,height:568});
+    assert.ok(await customer.locator('#commerce-drawer .commerce-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     assert.equal(await customer.locator('#commerce-submit').innerText(),'Save sample order');
+    await customer.setViewportSize({width:390,height:844});
     await customer.locator('#commerce-submit').click();
     await customer.waitForFunction(()=>RomanoCustomerEntry.current()?.orders.length===1);
     assert.ok((await customer.locator('#commerce-demo-status').innerText()).includes('nothing was sent to the restaurant'));
