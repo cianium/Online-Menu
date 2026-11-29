@@ -30,3 +30,5 @@
 #commerce-drawer .commerce-submit{min-height:52px;border-radius:13px;font-size:15px;box-shadow:none}
 #commerce-drawer #hp-continue{font-size:13px;min-height:44px;margin:3px 0;color:#dfc79f}
 @media(max-width:360px){#commerce-drawer .commerce-item{gap:8px}#commerce-drawer .cart-gateway{gap:7px;padding:8px}}
+
+#commerce-drawer .commerce-pay-method label[hidden],#commerce-drawer .commerce-pay-method[hidden]{display:none!important}
