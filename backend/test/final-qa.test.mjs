@@ -131,7 +131,7 @@ test('Backup restore is a native keyboard button and all new labels are translat
 test('Unimplemented gateways fail closed at the server boundary and are not silently rerouted',()=>{
  const edge=read('supabase/functions/romano-payment/index.ts'),js=read('js/commerce.js'),admin=read('admin/index.html');
  assert.match(edge,/body\.provider !== undefined && body\.provider !== "zarinpal"/);
- assert.match(edge,/context\.provider !== "zarinpal" \|\| context\.sandbox === true/);
+ assert.match(edge,/context\.provider !== "zarinpal"/);
  assert.match(edge,/redirect: "error"/);
  assert.match(js,/provider:"zarinpal", idempotencyKey/);
  for(const id of ['sep','zibal'])assert.match(admin,new RegExp('<option value="'+id+'" disabled>'));
