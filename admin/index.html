@@ -18,30 +18,30 @@
 
     <meta
         name="description"
-        content="پنل مدیریت منوی دیجیتال ROMANO"
+        content="پنل مدیریت منوی دیجیتال رامن"
     >
 
     <meta name="robots" content="noindex, nofollow">
-    <title>ROMANO | پنل مدیریت</title>
+    <title>رامن | پنل مدیریت</title>
 
-    <link rel="stylesheet" href="../css/fonts.css?v=03538f7">
+    <link rel="stylesheet" href="../css/fonts.css?v=047b7b7">
 
     <link rel="icon" type="image/webp" href="../assets/images/logo/brand-mark-144.webp">
 
     <link
         rel="stylesheet"
-        href="admin.css?v=03538f7"
+        href="admin.css?v=047b7b7"
     >
 
-    <link rel="stylesheet" href="rv4-admin-plus.css?v=03538f7">
-    <link rel="stylesheet" href="workspace.css?v=03538f7">
-    <link rel="stylesheet" href="orders.css?v=03538f7">
-    <link rel="stylesheet" href="admin-polish.css?v=03538f7">
-    <link rel="stylesheet" href="admin-stage12.css?v=03538f7">
-    <link rel="stylesheet" href="../css/interaction-system.css?v=03538f7">
-    <link rel="stylesheet" href="connect-inbox.css?v=03538f7">
+    <link rel="stylesheet" href="rv4-admin-plus.css?v=047b7b7">
+    <link rel="stylesheet" href="workspace.css?v=047b7b7">
+    <link rel="stylesheet" href="orders.css?v=047b7b7">
+    <link rel="stylesheet" href="admin-polish.css?v=047b7b7">
+    <link rel="stylesheet" href="admin-stage12.css?v=047b7b7">
+    <link rel="stylesheet" href="../css/interaction-system.css?v=047b7b7">
+    <link rel="stylesheet" href="connect-inbox.css?v=047b7b7">
 
-    <noscript><link rel="stylesheet" href="../css/no-script.css?v=03538f7"></noscript>
+    <noscript><link rel="stylesheet" href="../css/no-script.css?v=047b7b7"></noscript>
     <meta name="online-menu-mode" content="standalone">
 </head>
 
@@ -84,7 +84,7 @@
             >
 
                 <span class="admin-brand-name" id="admin-brand-name">
-                    ROMANO
+                    رامن
                 </span>
 
                 <span class="admin-brand-label" id="admin-brand-label">
@@ -217,7 +217,7 @@
 
         <header class="admin-header admin-header-compact">
             <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-            <div class="header-title"><strong class="admin-header-brand" dir="auto">ROMANO</strong><span id="current-page-title" class="sr-only">داشبورد</span></div>
+            <div class="header-title"><strong class="admin-header-brand" dir="auto">رامن</strong><span id="current-page-title" class="sr-only">داشبورد</span></div>
             <div class="header-actions">
                 <a class="admin-header-link" href="../index.html" target="_blank" rel="noopener noreferrer" aria-label="پیش‌نمایش منوی مشتری" title="پیش‌نمایش منوی مشتری"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6L10 14M19 13v6H5V5h6"/></svg></a>
                 <button class="admin-header-link" type="button" data-page-target="settings" aria-label="تنظیمات رستوران" title="تنظیمات رستوران"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3 4 0 1 3 3 1 3 3-2 2 2 2-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-2-2-2 3-3 3-1z"/></svg></button>
@@ -266,7 +266,7 @@
                         </h1>
 
                         <p>
-                            وضعیت فعلی منوی ROMANO را مدیریت کنید.
+                            وضعیت فعلی منوی رامن را مدیریت کنید.
                         </p>
 
                     </div>
@@ -276,7 +276,7 @@
 
                 <div class="admin-welcome-strip">
                     <div>
-                        <span class="welcome-kicker">مرکز مدیریت ROMANO</span>
+                        <span class="welcome-kicker">مرکز مدیریت رامن</span>
                         <p>از اینجا منو، محصولات و اطلاعات نمایشی رستوران را مدیریت کنید.</p>
                     </div>
                     <div class="welcome-date" id="admin-current-date" aria-live="off">—</div>
@@ -855,9 +855,18 @@
                         <h2 id="gateway-settings-title">درگاه پرداخت رستوران</h2>
                         <p>مبالغ سفارش مستقیماً به پذیرنده خود رستوران واریز می‌شود.</p>
                     </div>
+                    <fieldset id="demo-payment-gateways" class="gateway-settings-form" hidden>
+                        <legend>درگاه‌های آزمایشی</legend>
+                        <p>فقط برای پیش‌نمایش در این مرورگر؛ هیچ وجهی دریافت نمی‌شود.</p>
+                        <label class="gateway-check"><input type="checkbox" value="zarinpal"><span>زرین‌پال</span></label>
+                        <label class="gateway-check"><input type="checkbox" value="sep"><span>سامان (سپ)</span></label>
+                        <label class="gateway-check"><input type="checkbox" value="zibal"><span>زیبال</span></label>
+                        <button class="primary-button" type="button" id="save-demo-gateways">ذخیره درگاه‌های آزمایشی</button>
+                        <p id="demo-gateway-message" role="status"></p>
+                    </fieldset>
                     <form id="gateway-settings-form" class="gateway-settings-form">
                         <select id="gateway-branch" hidden aria-hidden="true" tabindex="-1" disabled></select>
-                        <label><span>درگاه</span><select id="gateway-provider"><option value="zarinpal">زرین‌پال</option></select></label>
+                        <label><span>درگاه</span><select id="gateway-provider"><option value="zarinpal">زرین‌پال</option><option value="sep" disabled>سامان (در انتظار اتصال)</option><option value="zibal" disabled>زیبال (در انتظار اتصال)</option></select></label>
                         <label class="gateway-merchant"><span>شناسه پذیرنده</span><input id="gateway-merchant-id" type="text" inputmode="latin" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
                         <label class="gateway-check"><input id="gateway-sandbox" type="checkbox" checked><span>محیط آزمایشی</span></label>
                         <label class="gateway-check"><input id="gateway-active" type="checkbox"><span>فعال‌سازی پرداخت آنلاین</span></label>
@@ -879,7 +888,7 @@
             <button type="button" data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3 4 0 1 3 3 1 3 3-2 2 2 2-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-2-2-2 3-3 3-1z"/></svg><span dir="auto">تنظیمات</span></button>
         </nav>
         <footer class="admin-footer">
-            <div class="admin-footer-brand"><strong>ROMANO</strong><span>پنل مدیریت</span></div>
+            <div class="admin-footer-brand"><strong>رامن</strong><span>پنل مدیریت</span></div>
             <p>مدیریت منوی دیجیتال رستوران</p>
             <div class="admin-footer-meta"><span id="admin-storage-mode">نسخه آزمایشی محلی</span></div>
         </footer>
@@ -1368,7 +1377,7 @@
             </div>
 
             <div class="admin-gate-wordmark">
-                <span class="admin-gate-brand-name">ROMANO</span>
+                <span class="admin-gate-brand-name">رامن</span>
                 <span class="admin-gate-brand-label">پنل مدیریت</span>
             </div>
 
@@ -1422,7 +1431,7 @@
         ></p>
 
         <div class="admin-gate-footer">
-            <span>منوی دیجیتال ROMANO</span>
+            <span>منوی دیجیتال رامن</span>
             <span aria-hidden="true">•</span>
             <span id="admin-gate-footer-mode">فقط کاربران مجاز</span>
         </div>
@@ -1432,30 +1441,31 @@
 </div>
 
 
-<script src="../js/demo-branches.js?v=03538f7"></script>
-<script src="../js/data.js?v=03538f7"></script>
-<script src="../js/money.js?v=03538f7"></script>
-<script src="admin-i18n.js?v=03538f7"></script>
-<script src="api.js?v=03538f7"></script>
-<script src="admin-stage12-model.js?v=03538f7"></script>
-<script src="admin.js?v=03538f7"></script>
-<script src="demo-backup-model.js?v=03538f7"></script>
-<script src="rv4-admin-plus.js?v=03538f7"></script>
-<script src="workspace.js?v=03538f7"></script>
-<script src="vendor/qrcode.min.js?v=03538f7"></script>
-<script src="orders.js?v=03538f7"></script>
-<script src="../js/demo-review.js?v=03538f7"></script>
-<script src="../js/demo-members.js?v=03538f7"></script>
-<script src="admin-stage12.js?v=03538f7"></script>
-<script src="demo-members-panel.js?v=03538f7"></script>
-<script src="hospitality.js?v=03538f7"></script>
-    <script src="../js/connect-core.js?v=03538f7"></script>
-    <script src="../js/connect-demo.js?v=03538f7"></script>
-    <script src="../js/connect-live.js?v=03538f7"></script>
-    <script src="connect-inbox.js?v=03538f7"></script>
-<script src="demo-branches.js?v=03538f7"></script>
-<script src="revenue-model.js?v=03538f7"></script>
-<script src="revenue.js?v=03538f7"></script>
+<script src="../js/demo-branches.js?v=047b7b7"></script>
+<script src="../js/data.js?v=047b7b7"></script>
+<script src="../js/money.js?v=047b7b7"></script>
+<script src="admin-i18n.js?v=047b7b7"></script>
+<script src="api.js?v=047b7b7"></script>
+<script src="admin-stage12-model.js?v=047b7b7"></script>
+<script src="admin.js?v=047b7b7"></script>
+<script src="demo-backup-model.js?v=047b7b7"></script>
+<script src="rv4-admin-plus.js?v=047b7b7"></script>
+<script src="workspace.js?v=047b7b7"></script>
+<script src="vendor/qrcode.min.js?v=047b7b7"></script>
+<script src="../js/cart-checkout.js?v=047b7b7"></script>
+<script src="orders.js?v=047b7b7"></script>
+<script src="../js/demo-review.js?v=047b7b7"></script>
+<script src="../js/demo-members.js?v=047b7b7"></script>
+<script src="admin-stage12.js?v=047b7b7"></script>
+<script src="demo-members-panel.js?v=047b7b7"></script>
+<script src="hospitality.js?v=047b7b7"></script>
+    <script src="../js/connect-core.js?v=047b7b7"></script>
+    <script src="../js/connect-demo.js?v=047b7b7"></script>
+    <script src="../js/connect-live.js?v=047b7b7"></script>
+    <script src="connect-inbox.js?v=047b7b7"></script>
+<script src="demo-branches.js?v=047b7b7"></script>
+<script src="revenue-model.js?v=047b7b7"></script>
+<script src="revenue.js?v=047b7b7"></script>
 
 </body>
 

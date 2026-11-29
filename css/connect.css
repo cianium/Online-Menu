@@ -112,3 +112,85 @@
 .feedback-comment textarea { width:100%; min-width:0; resize:vertical; border:1px solid #ffffff30; border-radius:10px; background:#171510; color:inherit; padding:10px; font:inherit; }
 .feedback-comment textarea:focus-visible { outline:2px solid #d6ae70; outline-offset:2px; }
 .hp-history-notes{white-space:pre-wrap;overflow-wrap:anywhere;color:#c4b8a7}
+
+
+/* R28 — compact, messaging-first layout. No floating call or horizontal service carousel. */
+.connect-dialog .ramen-contact-head{padding:8px 14px;border-bottom:1px solid #ffffff10}
+.connect-dialog .ramen-contact-head h2{font-size:18px;line-height:1.35;font-family:inherit;font-weight:700}
+.connect-dialog .ramen-contact-head .ramen-contact-close{flex:0 0 44px;font-size:23px}
+.connect-dialog .connect-top{padding:8px 14px 10px}
+.connect-dialog .connect-summary{flex-wrap:nowrap;gap:8px;align-items:center}
+.connect-dialog .connect-identity{gap:9px}
+.connect-dialog .connect-avatar{width:36px;height:36px;flex:0 0 36px;object-fit:contain;border-radius:11px}
+.connect-dialog .connect-identity-text{gap:2px}
+.connect-dialog .connect-identity-text strong{font-size:15px;line-height:1.35}
+.connect-dialog .connect-badge{padding:0;border:0;background:none;font-size:11px;line-height:1.4}
+.connect-dialog .connect-context{font-size:11px}
+.connect-dialog .connect-notice{font-size:12px;line-height:1.55;margin:7px 0 0}
+.connect-dialog .connect-call{position:static;flex:0 0 44px;box-shadow:none}
+.connect-dialog .connect-call[hidden],.connect-dialog .connect-quick[hidden],.connect-dialog .connect-compose-footer[hidden],.connect-dialog .connect-reset[hidden]{display:none!important}
+.connect-dialog .connect-reset{flex:0 1 auto;max-width:100px;min-height:44px;margin:0;padding:6px 8px;text-decoration:none;border:1px solid #ffffff25;border-radius:11px;font-size:11px;overflow-wrap:anywhere}
+.connect-dialog .connect-timeline{gap:12px;padding:16px 14px;scrollbar-width:thin}
+.connect-dialog .connect-message{width:fit-content;max-width:min(82%,420px);min-width:0;align-self:flex-end}
+.connect-dialog .connect-message.is-staff{align-self:flex-start}
+.connect-dialog .connect-bubble{width:fit-content;max-width:100%;padding:9px 13px;font-size:15px;line-height:1.65;unicode-bidi:plaintext}
+.connect-dialog .connect-meta{justify-content:flex-end;gap:5px;font-size:11px;line-height:1.35;margin-top:4px}
+.connect-dialog .connect-message.is-staff .connect-meta{justify-content:flex-start}
+.connect-dialog .connect-delivery{font-size:13px}
+.connect-dialog .connect-bottom{padding:8px 14px calc(10px + env(safe-area-inset-bottom));max-height:46dvh}
+.connect-dialog .connect-chips{display:grid;gap:4px;overflow:visible;padding:0}
+.connect-dialog .connect-service-compact{display:grid;gap:4px;margin:0}
+.connect-dialog .connect-service-compact .hp-service-grid{display:flex;padding:0;overflow:visible}
+.connect-dialog .connect-chip,.connect-dialog .connect-service-compact .hp-service-action{width:fit-content;max-width:100%;min-height:44px;padding:8px 12px;border-radius:13px;white-space:normal;text-align:start;gap:6px;font-size:13px}
+.connect-dialog .connect-service-compact .hp-service-action{flex-wrap:wrap}
+.connect-dialog .connect-service-compact .hp-service-icon{display:block;width:19px;height:19px;flex:none}
+.connect-dialog .connect-service-compact .hp-service-detail{font-size:11px;overflow-wrap:anywhere}
+.connect-dialog .connect-service-compact .hp-service-notice,.connect-dialog .connect-service-compact .hp-service-live{max-width:none;flex:none;align-self:start;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.connect-dialog .connect-compose{gap:5px;margin-top:8px;padding:4px;border-radius:18px}
+.connect-dialog .connect-input{padding:11px 10px;font-size:16px;min-height:44px;border-radius:13px;line-height:1.4}
+.connect-dialog .connect-send{border-radius:13px;flex:0 0 44px}
+[dir="rtl"] .connect-dialog .connect-send svg{transform:scaleX(-1)}
+.connect-dialog .connect-status{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:720px){.connect-dialog .ramen-contact-head{padding-block-start:calc(8px + env(safe-area-inset-top))}}
+@media(max-height:520px){.connect-dialog .connect-top{padding-block:5px}.connect-dialog .connect-timeline{padding-block:8px}.connect-dialog .connect-bottom{max-height:55dvh}}
+
+/* R28 — customer profile, scoped to profile surfaces. */
+.r27-profile-page[open]{width:min(600px,100%);max-width:none;height:min(820px,100dvh);padding:0;background:#15120f;color:#f5eee5;border:1px solid #d6ae7035;border-radius:24px}
+.r27-profile-page .ramen-contact-head{flex:none;padding:10px 16px;margin:0;border-bottom:1px solid #ffffff13}
+.r27-profile-page .ramen-contact-head h2{font-size:19px;line-height:1.4;font-family:inherit}
+.r27-profile-page .ramen-contact-close{width:44px;height:44px;flex:0 0 44px}
+.r27-profile-page .ramen-contact-content{padding:14px 16px calc(20px + env(safe-area-inset-bottom));gap:12px;overscroll-behavior:contain;min-width:0}
+.r27-profile-page .r27-profile-identity{padding:14px;gap:12px;background:linear-gradient(135deg,#2a2118,#1c1713);border-radius:16px;min-width:0}
+.r27-profile-page .r27-profile-avatar{flex:0 0 48px;width:48px;height:48px;font-size:22px}
+.r27-profile-page .profile-identity-copy{flex:1;min-width:0;gap:4px}
+.r27-profile-page .r27-profile-identity strong{font-size:18px;line-height:1.4;unicode-bidi:plaintext}
+.r27-profile-page .profile-phone-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+.r27-profile-page .profile-phone{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#e4d4c0}
+.r27-profile-page .profile-phone-toggle{min-height:44px;padding:4px 8px;border:0;border-radius:8px;background:#d6ae7010;color:#edcc92;font:inherit;font-size:11px;cursor:pointer}
+.r27-profile-page .profile-mode{color:#c7b8a5;font-size:12px;line-height:1.5;margin:0}
+.r27-profile-page .r27-profile-stats{gap:8px}
+.r27-profile-page .r27-profile-stats>div{padding:12px;background:#211b15;border-radius:14px;gap:6px;min-width:0}
+.r27-profile-page .r27-profile-stats small{color:#d8cbbb;font-size:12px;overflow-wrap:anywhere}
+.r27-profile-page .r27-profile-stats strong{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.r27-profile-page .profile-section{display:grid;gap:8px;min-width:0}
+.r27-profile-page .profile-section h3{font-size:15px;font-weight:700;margin:4px 0 0;line-height:1.5}
+.r27-profile-page .profile-section h4{font-size:13px;margin:3px 0 0}
+.r27-profile-page .profile-empty{padding:12px;border:1px dashed #ffffff22;border-radius:12px;background:#ffffff03;color:#cbbdab;font-size:13px;line-height:1.65;margin:0;overflow-wrap:anywhere}
+.r27-profile-page .profile-order,.r27-profile-page .profile-offer{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #ffffff19;border-radius:13px;background:#211b15;margin:0}
+.r27-profile-page .profile-order-top,.r27-profile-page .profile-order-line{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;min-width:0}
+.r27-profile-page .profile-order-stamp{display:grid;gap:3px;min-width:0;font-size:12px;color:#d4c4b0}
+.r27-profile-page .profile-order-top strong,.r27-profile-page .profile-offer strong{font-size:15px;color:#edcc92;overflow-wrap:anywhere}
+.r27-profile-page .profile-order-details summary{min-height:44px;align-content:center;font-size:13px;color:#e8c58a;cursor:pointer;overflow-wrap:anywhere}
+.r27-profile-page .profile-order-items{display:grid;gap:7px;border-top:1px solid #ffffff15;padding-block-start:8px;font-size:13px}
+.r27-profile-page .profile-order-line span{min-width:0;overflow-wrap:anywhere}
+.r27-profile-page .hp-history-notes,.r27-profile-page .profile-order-discount{font-size:12px;margin:0;overflow-wrap:anywhere;line-height:1.6}
+.r27-profile-page .profile-offer small{color:#cbbdab;font-size:12px;overflow-wrap:anywhere}
+.r27-profile-page .profile-logout{min-height:46px;border-radius:12px;color:#e6aa9b;border-color:#e6aa9b45;background:#e6aa9b0a;font-weight:600;margin-block-start:5px}
+.r27-profile-page .profile-error{color:#f1a99d;font-size:13px;margin:0}.r27-profile-page .profile-error:empty{display:none}
+.r27-profile-page :is(button,summary):focus-visible{outline:2px solid #e2c28d;outline-offset:2px}
+@media(max-width:720px){.r27-profile-page[open]{height:100dvh;width:100%;border:0;border-radius:0}.r27-profile-page .ramen-contact-head{padding-block-start:calc(8px + env(safe-area-inset-top))}}
+
+/* Keep the mobile composer inside the actual dialog border box, including safe areas. */
+.ramen-contact-dialog.connect-dialog[open]{box-sizing:border-box;animation:none}
+.connect-dialog .connect-content,.connect-dialog .connect-bottom{box-sizing:border-box;min-block-size:0}
+.connect-dialog .connect-bottom{max-block-size:min(46dvh,100%);overscroll-behavior:contain}

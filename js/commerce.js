@@ -53,7 +53,8 @@
       rotateGuest = true;
       try { sessionStorage.removeItem("romano_connect_guest_v1"); } catch {}
     }
-    return Object.freeze({loadEngine,loadLive,loadChat,loadPanels,forgetGuest});
+    const loadCart=()=>Promise.all([asset("js/cart-checkout.js",()=>!!window.RamenCartCheckout),asset("css/cart-checkout.css",()=>[...document.styleSheets].some(s=>s.href===new URL("css/cart-checkout.css",base).href),true)]);
+    return Object.freeze({loadEngine,loadLive,loadChat,loadPanels,forgetGuest,loadCart});
   })();
   window.RomanoConnectAssets = connectAssets;
   const isDemo = () => typeof menuDataMode !== "undefined" && menuDataMode === "demo";
@@ -383,10 +384,12 @@
       else if(panel==='profile'&&isDemo()&&!window.RomanoCustomerEntry?.current()){window.RomanoCustomerEntry.open(false,()=>{if(window.RomanoCustomerEntry.current())openPanel('profile',document.querySelector('#menu-toggle'));});}
       else if(['chat','profile','feedback','waiter'].includes(panel))openPanel(panel,document.querySelector('#menu-toggle'));
     });
-    dialog.addEventListener('close',()=>{panelRevision++;window.RamenOverlayHistory.leave('contact');document.body.classList.remove('ramen-contact-open');trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');window.RomanoCustomerChat?.suspend();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});origin=null;activePanel=null;});
-    document.addEventListener('romano:language-changed',()=>{if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);else close();updateLabel();});
+    dialog.addEventListener('close',()=>{panelRevision++;window.RamenOverlayHistory.leave('contact');document.body.classList.remove('ramen-contact-open');trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');window.RomanoCustomerChat?.suspend();if(!dialog.open&&activePanel==='profile')dialog.replaceChildren();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});origin=null;activePanel=null;});
+    document.addEventListener('romano:language-changed',()=>{if(dialog.open&&['chat','profile'].includes(activePanel))openPanel(activePanel,origin,true);else close();updateLabel();});
     document.addEventListener('romano:connect-session-changed',()=>{window.RomanoCustomerChat?.clear();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);});
-    document.addEventListener('romano:demo-membership-changed',()=>{const next=profileId();if(next===connectProfile)return;connectProfile=next;connectAssets.forgetGuest();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);});
+    document.addEventListener('romano:demo-membership-changed',()=>{const next=profileId();if(next===connectProfile)return;connectProfile=next;connectAssets.forgetGuest();if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);if(dialog.open&&activePanel==='profile')close();});
+    document.addEventListener('romano:customer-auth-changed',()=>{if(dialog.open&&activePanel==='profile')close();});
+    window.addEventListener('storage',event=>{if(dialog.open&&activePanel==='profile'&&isDemo()&&[null,window.RomanoDemoMembers.key,window.RomanoDemoMembers.settingsKey].includes(event.key))openPanel('profile',origin,true);});
     let lastPanelMode=typeof menuDataMode==='undefined'?'loading':menuDataMode;
     window.addEventListener('romano:data-updated',()=>{
       const mode=typeof menuDataMode==='undefined'?'loading':menuDataMode;
@@ -394,6 +397,7 @@
         lastPanelMode=mode;
         window.RomanoCustomerChat?.clear();
         if(dialog.open&&activePanel==='chat')openPanel('chat',origin,true);
+        if(dialog.open&&activePanel==='profile')close();
       }
     });
     updateLabel();
@@ -440,6 +444,7 @@
     document.querySelector("#commerce-cart-bar").addEventListener("click", openDrawer);
     document.querySelectorAll("[data-commerce-close]").forEach((button) => button.addEventListener("click", closeDrawer));
     document.querySelector("#commerce-submit").addEventListener("click", submitOrder);
+    document.querySelector(".commerce-pay-method").addEventListener("change",renderPaymentMethods);
     document.querySelector("#hp-continue").addEventListener("click",()=>{closeDrawer();navigateCustomerView("menu");});
     document.querySelector("#hp-code").addEventListener("input",event=>{couponCode=event.target.value;});
     document.querySelector("#hp-apply").addEventListener("click",()=>{
@@ -483,6 +488,7 @@
     const drawer = document.querySelector("#commerce-drawer");
     const backdrop = document.querySelector(".commerce-backdrop");
     if (!drawer || drawer.classList.contains("is-open") || document.querySelector(".main-navigation.is-open,.product-modal.is-open,dialog[open]")) return;
+    connectAssets.loadCart().then(()=>{if(drawer.isConnected&&drawer.classList.contains("is-open"))renderSession();}).catch(()=>{});
     cartFocusOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     render();
     drawer.inert = false;
@@ -557,18 +563,18 @@
       }
     }
   }
-  function add(id) {
+  function add(id, quantity = 1) {
     const item = product(id);
-    if (!item || !(item.price > 0)) return;
-    if(submitting)return;
+    if (!item || !(item.price > 0) || submitting || !Number.isSafeInteger(quantity) || quantity < 1) return false;
     const previous = Number(cart[id] || 0);
-    if (previous >= 99) { showAddFeedback(item, false); return; }
+    if (quantity > 99 - previous) { showAddFeedback(item, false); return false; }
     demoOrderSaved=false;
     zeroItems.delete(id);
-    cart[id] = previous + 1;
+    cart[id] = previous + quantity;
     save(cartKey(), cart);
     render();
     showAddFeedback(item, true);
+    return true;
   }
   function change(id, delta) {
     const next = Number(cart[id] || 0) + delta;
@@ -650,7 +656,7 @@
     }
     const submit = document.querySelector("#commerce-submit");
     submit.disabled = amount === 0 || submitting;
-    submit.textContent = submitting ? t("sending") : ({fa:"پرداخت",en:"Payment",tr:"Ödeme",ar:"الدفع"}[lang()]||"Payment");
+    submit.textContent = submitting ? t("sending") : t("checkout");
     renderStatus();
     renderSession();
     renderModalQuantity();
@@ -660,7 +666,8 @@
     const online=document.querySelector('input[name="commerce-payment"][value="online"]');
     const later=document.querySelector('input[name="commerce-payment"][value="later"]');
     if(!online) return;
-    const enabled=tableSession?.paymentOnlineEnabled===true;
+    const enabled=!standalone&&tableSession?.paymentOnlineEnabled===true;
+    if(window.RamenCartCheckout){RamenCartCheckout.render({language:lang(),demo:isDemo(),enabled,submitting});return;}
     online.disabled=!enabled;
     if(online.closest("label")) online.closest("label").hidden=!enabled;
     if(!enabled && online.checked && later) later.checked=true;
@@ -676,7 +683,7 @@
     const notice=document.querySelector('#commerce-demo-status');
     if(notice){notice.hidden=!demo;notice.textContent=demo?(demoOrderSaved?window.RomanoCustomerEntry.t("saved"):h("demo")):"";}
     const pay=document.querySelector('.commerce-pay-method');
-    if(pay)pay.hidden=demo;
+    if(pay)pay.hidden=demo&&!window.RamenCartCheckout;
     const notes=document.querySelector('.commerce-note');
     if(notes)notes.hidden=false;
     document.querySelector("#hp-note-local").hidden=!demo;
@@ -696,7 +703,8 @@
     document.querySelector("#commerce-checkout").hidden = count() === 0;
   }
 
-  function enhanceProducts() {
+  function enhanceProducts(event) {
+    if(event?.type==="romano:product-opened"&&event.detail?.opening)modalSelection=1;
     document.querySelectorAll(".product-card[data-product-id]").forEach((card) => {
       if (card.querySelector(".commerce-card-add")) return;
       const item = product(card.dataset.productId);
@@ -720,36 +728,47 @@
         body?.append(button);
       }
     });
-    const modalContent = document.querySelector(".product-modal .modal-content");
-    let modalAdd = modalContent?.querySelector(".commerce-modal-add");
-    if (modalContent && !modalAdd) {
-      modalAdd = document.createElement("button");
-      modalAdd.type = "button";
-      modalAdd.className = "commerce-modal-add";
-      const actions=modalContent.querySelector('.rv4-modal-actions');
-      if(actions)actions.before(modalAdd);else modalContent.append(modalAdd);
-      modalAdd.addEventListener("click", () => { if (window.RomanoActiveProduct?.id) add(window.RomanoActiveProduct.id); });
-    }
-    if(modalAdd)renderModalQuantity();
+    renderModalQuantity();
   }
+  const modalWords={
+    fa:{add:"افزودن به سبد خرید",quantity:"تعداد انتخابی",inCart:"در سبد",limit:"حداکثر تعداد در سبد"},
+    en:{add:"Add to cart",quantity:"Selected quantity",inCart:"In cart",limit:"Cart limit reached"},
+    tr:{add:"Sepete ekle",quantity:"Seçilen adet",inCart:"Sepette",limit:"Sepet sınırına ulaşıldı"},
+    ar:{add:"أضف إلى السلة",quantity:"الكمية المختارة",inCart:"في السلة",limit:"تم بلوغ حد السلة"}
+  };
+  let modalSelection=1, modalProductId=null;
   function renderModalQuantity(){
-    const addButton=document.querySelector(".commerce-modal-add"),id=window.RomanoActiveProduct?.id;
-    if(!addButton)return;
-    addButton.textContent="+ "+t("add");
-    let control=document.querySelector(".modal-cart-quantity");
-    if(!control){
-      control=document.createElement("div");control.className="modal-cart-quantity";control.hidden=true;
+    const addButton=document.querySelector(".commerce-modal-add");
+    const control=document.querySelector(".modal-cart-quantity");
+    if(!addButton||!control)return;
+    const id=window.RomanoActiveProduct?.id;
+    if(id!==modalProductId){modalProductId=id;modalSelection=1;}
+    const words=modalWords[lang()]||modalWords.fa;
+    if(!control.firstElementChild){
       const minus=document.createElement("button"),value=document.createElement("b"),plus=document.createElement("button");
       minus.type=plus.type="button";minus.textContent="−";plus.textContent="+";
-      minus.onclick=()=>{const current=window.RomanoActiveProduct?.id;if(current)change(current,-1);};
-      plus.onclick=()=>{const current=window.RomanoActiveProduct?.id;if(current)add(current);};
-      control.append(minus,value,plus);addButton.after(control);
+      value.setAttribute("aria-live","polite");value.setAttribute("aria-atomic","true");
+      minus.onclick=()=>{if(modalSelection>1){modalSelection--;renderModalQuantity();}};
+      plus.onclick=()=>{const current=window.RomanoActiveProduct?.id;if(product(current)&&modalSelection<99-(cart[current]||0)){modalSelection++;renderModalQuantity();}};
+      control.append(minus,value,plus);
+      addButton.addEventListener("click",()=>{
+        const current=window.RomanoActiveProduct?.id;
+        if(current&&add(current,modalSelection))closeProductModal();
+      });
     }
-    const amount=id?cart[id]||0:0, item=id?product(id):null;
-    addButton.hidden=amount>0;addButton.disabled=!item||submitting;
-    control.hidden=!amount;control.querySelector("b").textContent=new Intl.NumberFormat(lang()).format(amount);
-    const [minus,plus]=control.querySelectorAll("button");minus.setAttribute("aria-label",panelText().less);plus.setAttribute("aria-label",panelText().more);
-    minus.disabled=submitting;plus.disabled=submitting||amount>=99;
+    const amount=id?cart[id]||0:0,item=id?product(id):null,available=99-amount;
+    modalSelection=Math.min(Math.max(1,available),modalSelection);
+    const number=new Intl.NumberFormat(lang()),status=document.querySelector(".modal-in-cart");
+    addButton.hidden=!item;control.hidden=!item;
+    addButton.disabled=!item||!(item.price>0)||submitting||available<1;
+    addButton.querySelector(".modal-add-label").textContent=available<1?words.limit:words.add;
+    addButton.querySelector(".modal-add-total").textContent=item&&available>0?money(item.price*modalSelection):"";
+    control.setAttribute("aria-label",words.quantity);
+    control.querySelector("b").textContent=number.format(available>0?modalSelection:0);
+    const [minus,plus]=control.querySelectorAll("button");
+    minus.setAttribute("aria-label",panelText().less);plus.setAttribute("aria-label",panelText().more);
+    minus.disabled=submitting||modalSelection<=1;plus.disabled=submitting||!item||modalSelection>=available;
+    status.hidden=!amount;status.textContent=amount?words.inCart+": "+number.format(amount):"";
   }
 
   async function openQrSession() {
@@ -827,7 +846,6 @@
           demoOrderSaved=true;
           announce(entry.t("saved"));
           if(document.querySelector("#commerce-drawer.is-open"))document.querySelector("#commerce-title")?.focus({preventScroll:true});
-          // Update an existing chat's verified order context without affecting the saved order.
           try{const engine=window.RomanoConnectDemo;if(engine&&order.connectVisitId){const s=engine.sessionForCurrent();if(s.visitId===order.connectVisitId)await engine.get(s);}}catch{/* later chat refresh reconciles */}
           document.dispatchEvent(new CustomEvent("romano:demo-membership-changed"));
         }
@@ -836,9 +854,12 @@
       return;
     }
     if (!tableSession) { showMessage(t("scan")); return; }
+    const online=document.querySelector('[name="commerce-payment"][value="online"]')?.checked;
+    const provider=document.querySelector('[name="commerce-gateway"]:checked')?.value||"zarinpal";
+    if(online&&(!tableSession.paymentOnlineEnabled||provider!=="zarinpal")){showMessage(t("paymentError"));return;}
     if (typeof menuDataMode === "undefined" || menuDataMode !== "public") { showMessage(t("submitError")); return; }
+    const payment=online?"online":"later";
     submitting = true; render(); showMessage("");
-    const payment = document.querySelector('input[name="commerce-payment"]:checked')?.value || "later";
     try {
       const draft = {
         language: lang(),
@@ -884,7 +905,7 @@
     try {
       const response = await fetch("/api/v1/payments/start", {
         method: "POST", credentials: "include", headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ orderId, idempotencyKey:persistentIdempotency(storageKey, "payment", orderId) }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ orderId, provider:"zarinpal", idempotencyKey:persistentIdempotency(storageKey, "payment", orderId) }), signal: AbortSignal.timeout(15000),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.data?.redirectUrl) throw new Error(body?.error?.code || "PAYMENT_FAILED");
@@ -950,9 +971,7 @@
       openQrSession(); paymentReturn();
       if (activeOrder?.id && !["completed", "rejected", "cancelled"].includes(activeOrder.status)) startPolling();
     }
-    // Enhance synchronously at the actual render boundary, not on a delayed click.
-    // This keeps the cart actions present after filtering/refresh and avoids moving
-    // the opener after the product dialog has already restored keyboard focus.
+    // Enhance cards at render time, before focus restoration.
     document.addEventListener("visibilitychange", () => { if (!document.hidden && pollTimer) pollOrder(); });
     document.addEventListener("romano:catalog-rendered", enhanceProducts);
     document.addEventListener("romano:product-opened", enhanceProducts);
