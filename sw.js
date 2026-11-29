@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r28-release-candidate`;
+const CACHE_NAME = `${menuCachePrefix}r29-minimal-checkout`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   "./css/catalog-browse.css",
   "./css/customer-polish.css",
   "./css/connect.css",
+  "./css/cart-checkout.css",
   "./js/data.js",
   "./js/demo-branches.js",
   "./js/public-api.js",
@@ -27,6 +28,7 @@ const CORE_ASSETS = [
   "./js/connect-live.js",
   "./js/connect-customer.js",
   "./js/customer-panels.js",
+  "./js/cart-checkout.js",
   "./js/demo-review.js",
   "./js/demo-members.js",
   "./js/phone-auth.js",
