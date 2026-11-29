@@ -136,3 +136,18 @@ test('Unimplemented gateways fail closed at the server boundary and are not sile
  assert.match(js,/provider:"zarinpal", idempotencyKey/);
  for(const id of ['sep','zibal'])assert.match(admin,new RegExp('<option value="'+id+'" disabled>'));
 });
+
+
+test('Demo gateway settings are allowlisted, local and fail closed on corrupt data',()=>{
+ const storage={value:null,getItem(){return this.value;},setItem(k,v){this.value=v;}};
+ const window={addEventListener(){}};
+ vm.runInNewContext(read('js/cart-checkout.js'),{window,localStorage:storage});
+ const model=window.RamenCartCheckout;
+ assert.deepEqual(Array.from(model.demoGateways()),['zarinpal','sep','zibal']);
+ assert.deepEqual(Array.from(model.saveDemoGateways(['zibal','sep'])),['sep','zibal']);
+ assert.deepEqual(Array.from(model.demoGateways()),['sep','zibal']);
+ for(const value of [['zibal','zibal'],['unknown'],null,{}])assert.throws(()=>model.saveDemoGateways(value));
+ assert.deepEqual(Array.from(model.demoGateways()),['sep','zibal']);
+ storage.value='bad';assert.deepEqual(Array.from(model.demoGateways()),[]);
+ model.saveDemoGateways([]);assert.deepEqual(Array.from(model.demoGateways()),[]);
+});
