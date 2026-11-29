@@ -854,6 +854,15 @@
                         <h2 id="gateway-settings-title">درگاه پرداخت رستوران</h2>
                         <p>مبالغ سفارش مستقیماً به پذیرنده خود رستوران واریز می‌شود.</p>
                     </div>
+                    <fieldset id="demo-payment-gateways" class="gateway-settings-form" hidden>
+                        <legend>درگاه‌های آزمایشی</legend>
+                        <p>فقط برای پیش‌نمایش در این مرورگر؛ هیچ وجهی دریافت نمی‌شود.</p>
+                        <label class="gateway-check"><input type="checkbox" value="zarinpal"><span>زرین‌پال</span></label>
+                        <label class="gateway-check"><input type="checkbox" value="sep"><span>سامان (سپ)</span></label>
+                        <label class="gateway-check"><input type="checkbox" value="zibal"><span>زیبال</span></label>
+                        <button class="primary-button" type="button" id="save-demo-gateways">ذخیره درگاه‌های آزمایشی</button>
+                        <p id="demo-gateway-message" role="status"></p>
+                    </fieldset>
                     <form id="gateway-settings-form" class="gateway-settings-form">
                         <select id="gateway-branch" hidden aria-hidden="true" tabindex="-1" disabled></select>
                         <label><span>درگاه</span><select id="gateway-provider"><option value="zarinpal">زرین‌پال</option><option value="sep" disabled>سامان (در انتظار اتصال)</option><option value="zibal" disabled>زیبال (در انتظار اتصال)</option></select></label>
@@ -1442,6 +1451,7 @@
 <script src="rv4-admin-plus.js"></script>
 <script src="workspace.js"></script>
 <script src="vendor/qrcode.min.js"></script>
+<script src="../js/cart-checkout.js"></script>
 <script src="orders.js"></script>
 <script src="../js/demo-review.js"></script>
 <script src="../js/demo-members.js"></script>
