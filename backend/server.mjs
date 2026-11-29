@@ -21,6 +21,7 @@ import { resolveField, sanitizeIncomingTranslations, translationsToMap, hashFiel
 import { createTranslator } from './lib/translator.mjs';
 import { createAutoTranslation } from './lib/auto-translate.mjs';
 import { phoneAuthConfig, registerPhoneAuth } from './lib/phone-auth.mjs';
+import { managedSms } from './lib/sms-settings.mjs';
 const phoneAuth = phoneAuthConfig(process.env);
 
 assertProductionConfig(process.env);
@@ -207,7 +208,7 @@ function sendError(error, request, reply) {
   }
 
   if (status >= 500) {
-    if (/\/auth\/phone\//.test(request.url)) request.log.error({code,status},'phone authentication failed');
+    if (/\/auth\/phone\/|\/sms-settings(?:\/|$)/.test(request.url)) request.log.error({code,status},'phone authentication failed');
     else request.log.error(error);
   } else request.log.info({ code, status }, 'request rejected');
   const details = isValidation ? error.issues?.map(issue => ({ path: issue.path, message: issue.message })) : undefined;
@@ -577,7 +578,8 @@ async function routes(api) {
 
   /* --- auth --- */
 
-  registerPhoneAuth(api,{config:phoneAuth,db,transaction:inTransaction,issueSession:async(client,user,request)=>{
+  const resolvePhoneConfig=managedSms({env:process.env,db,transaction:inTransaction,legacy:phoneAuth,adminRoute,audit,ok});
+  registerPhoneAuth(api,{config:phoneAuth,resolveConfig:resolvePhoneConfig,db,transaction:inTransaction,issueSession:async(client,user,request)=>{
     const token=randomToken(32),csrf=randomToken(24);
     const previous=request.cookies[SESSION_COOKIE];
     if(previous)await client.query('delete from sessions where session_hash=$1',[sha256(previous)]);
@@ -600,7 +602,8 @@ async function routes(api) {
   });
 
   api.post('/auth/login', { config: { rateLimit: { max: 8, timeWindow: '10 minutes' } } }, async (request, reply) => {
-    if(phoneAuth.enabled&&!phoneAuth.allowLegacyPassword)throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
+    const activePhone=await resolvePhoneConfig();
+    if(activePhone.enabled&&!activePhone.allowLegacyPassword)throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
     const input = loginSchema.parse(request.body);
     const result = await db('select id, email, display_name, password_hash, active from users where lower(email) = lower($1)', [input.email]);
     const user = result.rows[0];
@@ -609,6 +612,7 @@ async function routes(api) {
     if (!user?.active || !user.password_hash || !passwordOk) {
       return reply.code(401).send(fail('INVALID_CREDENTIALS', 'Email or password is incorrect.', request.id));
     }
+    if(activePhone.provider==='melipayamak'&&!(await listMemberships(user.id)).some(m=>m.role==='owner'))throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
     const token = randomToken(32);
     const csrf = randomToken(24);
     await inTransaction(async client => {

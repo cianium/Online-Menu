@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r31-customer-hardening`;
+const CACHE_NAME = `${menuCachePrefix}r31-managed-sms`;
 const CORE_ASSETS = [
   "./",
   "./index.html",

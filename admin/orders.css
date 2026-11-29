@@ -57,3 +57,10 @@
 #demo-payment-gateways[hidden],#gateway-settings-form[hidden]{display:none!important}
 #demo-payment-gateways{border:0;padding:0;min-width:0}
 #demo-payment-gateways legend{font-weight:650;margin-bottom:8px}
+
+#sms-settings[hidden],#sms-settings [hidden]{display:none!important}
+#sms-settings .sms-status{margin-block:8px;color:#d6bc93}
+#sms-settings input{width:100%;min-width:0;box-sizing:border-box;direction:ltr}
+#sms-settings .sms-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+#sms-settings .sms-actions button{flex:1 1 150px;min-height:44px}
+#sms-settings p{overflow-wrap:anywhere;line-height:1.6}
