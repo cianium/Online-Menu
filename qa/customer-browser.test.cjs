@@ -30,7 +30,7 @@ async function ready(p){
    assert.ok((await p.title()).includes(name));
    const values=await p.evaluate(()=>[ROMANO_I18N.localizeRestaurant({name:'ROMANO',address:'ROMANO restaurant'}).name,ROMANO_I18N.localizeRestaurant({name:'رمانو',address:'ROMANO restaurant'}).address,ROMANO_I18N.localizeProduct({id:'custom',name:'ROMANO dish',description:'Sauce ROMANO'}).description]);
    assert.ok(values.every(value=>value.includes(name)&&!/romano|رمانو|رومانو/i.test(value)));
-   assert.equal(await p.locator('.commerce-drawer small').textContent(),'RAMEN');
+   assert.equal(await p.locator('.commerce-drawer .commerce-drawer-head small').textContent(),'RAMEN');
   }
   await p.evaluate(()=>ROMANO_I18N.setLanguage('fa',false));
  });
@@ -55,7 +55,7 @@ async function ready(p){
     assert.equal(await p.locator('#navigation-rating .hero-stars span').count(),5);
     await p.locator('#navigation-close').click();
     await p.waitForFunction(()=>document.querySelector('#main-navigation').getAttribute('aria-hidden')==='true');
-    assert.equal(await p.locator('.commerce-drawer small').textContent(),'RAMEN');
+    assert.equal(await p.locator('.commerce-drawer .commerce-drawer-head small').textContent(),'RAMEN');
     assert.doesNotMatch(await p.locator('.footer-bottom span').textContent(),/romano|رومانو|رمانو/i);
    }
   }finally{await p.evaluate(()=>{localStorage.removeItem('romano_restaurant');ROMANO_I18N.setLanguage('fa',false);});await p.reload();await ready(p);}
@@ -897,7 +897,7 @@ async function ready(p){
   const credit=p.locator('.footer-bottom a.footer-creator[href="https://kiankhayat.me"]');
   assert.equal(await credit.count(),1);
   assert.equal(await credit.getAttribute('rel'),'noopener noreferrer');
-  assert.equal(await p.locator('.commerce-drawer small').textContent(),'RAMEN');
+  assert.equal(await p.locator('.commerce-drawer .commerce-drawer-head small').textContent(),'RAMEN');
  });
 
  await check('Unified connected sign-in: new and returning customers, staff invite, OTP failure and role-based destination',async()=>{
