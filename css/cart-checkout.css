@@ -1,0 +1,34 @@
+/* On-demand checkout styles; base cart remains functional if this asset is unavailable. */
+#commerce-drawer{background:#15120f;color:#f8f1e8}
+#commerce-drawer .commerce-drawer-head{gap:8px;padding-block-end:12px;border-bottom:1px solid #ffffff14}
+#commerce-drawer .commerce-drawer-head h2{font-size:21px;line-height:1.4;margin:0;overflow-wrap:anywhere}
+#commerce-drawer .commerce-drawer-head small{display:none}
+#commerce-drawer .hp-context{font-size:12px;line-height:1.5;color:#c6b6a3}
+#commerce-drawer .commerce-items{gap:0;padding-block:4px}
+#commerce-drawer .commerce-item{border:0;border-bottom:1px solid #ffffff14;border-radius:0;background:transparent;padding:12px 0;gap:12px}
+#commerce-drawer .commerce-item-media{border-radius:12px}
+#commerce-drawer .hp-item-copy h3{font-size:14px;font-weight:650;line-height:1.5}
+#commerce-drawer .hp-unit{font-size:12px;color:#c8baaa}
+#commerce-drawer .hp-line-total{font-size:14px;color:#efcf98;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#commerce-drawer .commerce-quantity{display:grid;grid-template-columns:44px minmax(22px,1fr) 44px;gap:0;border:1px solid #d6ae7030;border-radius:12px;background:#ffffff04}
+#commerce-drawer .commerce-quantity button{border:0;background:transparent;min-width:44px;min-height:44px;font-size:20px}
+#commerce-drawer .commerce-quantity b{font-size:14px}
+#commerce-drawer .commerce-note textarea{border-radius:12px;resize:vertical;min-height:50px;font-size:16px}
+#commerce-drawer .commerce-pay-method,#commerce-drawer .cart-gateways{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:0;padding:0;margin:12px 0;min-inline-size:0}
+#commerce-drawer .commerce-pay-method legend,#commerce-drawer .cart-gateways legend{position:static;clip:auto;font-size:14px;font-weight:650;margin-bottom:8px;padding:0;color:#f4e5cf}
+#commerce-drawer .commerce-pay-method label,#commerce-drawer .cart-gateway{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;background:#ffffff04;border:1px solid #ffffff18;border-radius:12px;color:#f3e7d7;font-size:13px;cursor:pointer}
+#commerce-drawer .cart-gateway-name{flex:1;min-width:0;overflow-wrap:anywhere}
+#commerce-drawer .cart-gateway-state{font-size:11px;color:#c9b99f;text-align:end}
+#commerce-drawer .cart-gateway:has(input:checked),#commerce-drawer .commerce-pay-method label:has(input:checked){border-color:#d6ae70;background:#d6ae7010}
+#commerce-drawer .cart-gateway:has(input:disabled){opacity:.55;cursor:not-allowed}
+#commerce-drawer .cart-gateway input,#commerce-drawer .commerce-pay-method input{accent-color:#d6ae70;flex:0 0 auto;width:18px;height:18px}
+#commerce-drawer .cart-gateway-notice{font-size:12px;color:#cbbba6;line-height:1.6;margin:2px 0}
+#commerce-drawer .cart-gateways[hidden],#commerce-drawer .cart-gateway-notice[hidden]{display:none!important}
+#commerce-drawer .commerce-checkout{border-top:1px solid #ffffff15;padding-block-start:12px}
+#commerce-drawer .commerce-total-row{font-size:14px;gap:8px}
+#commerce-drawer #commerce-total{color:#edcc92;font-size:20px;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#commerce-drawer .commerce-submit{min-height:52px;border-radius:13px;font-size:15px;box-shadow:none}
+#commerce-drawer #hp-continue{font-size:13px;min-height:44px;margin:3px 0;color:#dfc79f}
+@media(max-width:360px){#commerce-drawer .commerce-item{gap:8px}#commerce-drawer .cart-gateway{gap:7px;padding:8px}}
+
+#commerce-drawer .commerce-pay-method label[hidden],#commerce-drawer .commerce-pay-method[hidden]{display:none!important}

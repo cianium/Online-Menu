@@ -126,3 +126,28 @@ test('Backup restore is a native keyboard button and all new labels are translat
  assert.match(panel,/restoreButton.isConnected && !restoreButton.disabled\) restoreButton.focus\(\)/);
  for(const label of ['داده‌های منو','خروجی JSON','بازیابی JSON'])assert.ok(read('admin/admin-i18n.js').includes(JSON.stringify(label)+': ['),label);
 });
+
+
+test('Unimplemented gateways fail closed at the server boundary and are not silently rerouted',()=>{
+ const edge=read('supabase/functions/romano-payment/index.ts'),js=read('js/commerce.js'),admin=read('admin/index.html');
+ assert.match(edge,/body\.provider !== undefined && body\.provider !== "zarinpal"/);
+ assert.match(edge,/context\.provider !== "zarinpal"/);
+ assert.match(edge,/redirect: "error"/);
+ assert.match(js,/provider:"zarinpal", idempotencyKey/);
+ for(const id of ['sep','zibal'])assert.match(admin,new RegExp('<option value="'+id+'" disabled>'));
+});
+
+
+test('Demo gateway settings are allowlisted, local and fail closed on corrupt data',()=>{
+ const storage={value:null,getItem(){return this.value;},setItem(k,v){this.value=v;}};
+ const window={addEventListener(){}};
+ vm.runInNewContext(read('js/cart-checkout.js'),{window,localStorage:storage});
+ const model=window.RamenCartCheckout;
+ assert.deepEqual(Array.from(model.demoGateways()),['zarinpal','sep','zibal']);
+ assert.deepEqual(Array.from(model.saveDemoGateways(['zibal','sep'])),['sep','zibal']);
+ assert.deepEqual(Array.from(model.demoGateways()),['sep','zibal']);
+ for(const value of [['zibal','zibal'],['unknown'],null,{}])assert.throws(()=>model.saveDemoGateways(value));
+ assert.deepEqual(Array.from(model.demoGateways()),['sep','zibal']);
+ storage.value='bad';assert.deepEqual(Array.from(model.demoGateways()),[]);
+ model.saveDemoGateways([]);assert.deepEqual(Array.from(model.demoGateways()),[]);
+});

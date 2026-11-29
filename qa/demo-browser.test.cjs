@@ -239,7 +239,40 @@ const readyCustomer = async page => {
     await admin.waitForFunction(()=>document.querySelector('#demo-members-list').textContent.includes('Sample Customer'));
     await customer.evaluate(()=>RomanoCommerce.add(menuProducts.find(p=>p.active!==false&&p.price>0).id));
     await customer.evaluate(()=>RomanoCommerce.open());
-    assert.equal(await customer.locator('.commerce-pay-method').isVisible(),false);
+    const pay=customer.locator('.commerce-pay-method');
+    await pay.waitFor({state:'visible'});
+    await pay.locator('[value=online]').check();
+    const gateways=customer.locator('#commerce-gateways');
+    await gateways.waitFor({state:'visible'});
+    assert.equal(await gateways.locator('input[type=radio]').count(),3);
+    for(const id of ['zarinpal','sep','zibal']){
+      await gateways.locator('[value='+id+']').check();
+      assert.equal(await gateways.locator('input:checked').inputValue(),id);
+    }
+    assert.ok((await gateways.locator('.cart-gateway-notice').innerText()).includes('No money is charged'));
+    await admin.evaluate(()=>navigateTo('settings'));
+    const demoGateways=admin.locator('#demo-payment-gateways');
+    await demoGateways.waitFor({state:'visible'});
+    await demoGateways.locator('[value=sep]').uncheck();
+    await demoGateways.locator('#save-demo-gateways').click();
+    await gateways.locator('[value=sep]:disabled').waitFor({state:'attached'});
+    await demoGateways.locator('[value=sep]').check();
+    await demoGateways.locator('#save-demo-gateways').click();
+    await gateways.locator('[value=sep]:enabled').waitFor({state:'attached'});
+    await pay.locator('[value=later]').check();
+    assert.equal(await gateways.isVisible(),false);
+    await pay.locator('[value=online]').check();
+    // Test the presentation's real-mode eligibility without issuing a payment request.
+    await customer.evaluate(()=>RamenCartCheckout.render({language:'en',demo:false,enabled:true,submitting:false}));
+    assert.equal(await gateways.locator('[value=zarinpal]').isChecked(),true);
+    assert.equal(await gateways.locator('[value=sep]').isDisabled(),true);
+    assert.equal(await gateways.locator('[value=zibal]').isDisabled(),true);
+    await customer.evaluate(()=>RamenCartCheckout.render({language:'en',demo:true,enabled:false,submitting:false}));
+    await gateways.locator('[value=zibal]').check();
+    await customer.setViewportSize({width:320,height:568});
+    assert.ok(await customer.locator('#commerce-drawer .commerce-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    assert.equal(await customer.locator('#commerce-submit').innerText(),'Save sample order');
+    await customer.setViewportSize({width:390,height:844});
     await customer.locator('#commerce-submit').click();
     await customer.waitForFunction(()=>RomanoCustomerEntry.current()?.orders.length===1);
     assert.ok((await customer.locator('#commerce-demo-status').innerText()).includes('nothing was sent to the restaurant'));
