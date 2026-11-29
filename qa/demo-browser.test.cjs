@@ -250,6 +250,15 @@ const readyCustomer = async page => {
       assert.equal(await gateways.locator('input:checked').inputValue(),id);
     }
     assert.ok((await gateways.locator('.cart-gateway-notice').innerText()).includes('No money is charged'));
+    await admin.evaluate(()=>navigateTo('settings'));
+    const demoGateways=admin.locator('#demo-payment-gateways');
+    await demoGateways.waitFor({state:'visible'});
+    await demoGateways.locator('[value=sep]').uncheck();
+    await demoGateways.locator('#save-demo-gateways').click();
+    await gateways.locator('[value=sep]:disabled').waitFor({state:'attached'});
+    await demoGateways.locator('[value=sep]').check();
+    await demoGateways.locator('#save-demo-gateways').click();
+    await gateways.locator('[value=sep]:enabled').waitFor({state:'attached'});
     await pay.locator('[value=later]').check();
     assert.equal(await gateways.isVisible(),false);
     await pay.locator('[value=online]').check();
