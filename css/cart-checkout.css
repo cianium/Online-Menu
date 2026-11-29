@@ -32,3 +32,18 @@
 @media(max-width:360px){#commerce-drawer .commerce-item{gap:8px}#commerce-drawer .cart-gateway{gap:7px;padding:8px}}
 
 #commerce-drawer .commerce-pay-method label[hidden],#commerce-drawer .commerce-pay-method[hidden]{display:none!important}
+
+/* Order confirmation replaces the empty cart, not merely a transient toast. */
+#commerce-drawer #commerce-items[hidden],#commerce-drawer #commerce-demo-status[hidden],#commerce-local-notice[hidden]{display:none!important}
+#commerce-local-notice{display:block;color:#bdb0a0;font-size:11px;line-height:1.5;margin:4px 0 8px}
+#commerce-drawer #commerce-demo-status{display:grid;justify-items:center;gap:12px;padding:24px 0;color:#f8f1e8;margin:0;font-size:14px}
+.cart-receipt-mark{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;color:#e6c58e;background:#d6ae7016;border:1px solid #d6ae7040;font-size:28px}
+#commerce-demo-status h3{margin:0;font-size:22px;text-align:center;line-height:1.5}
+.cart-receipt-details{width:100%;border:1px solid #ffffff18;border-radius:14px;padding:14px;background:#ffffff04}
+.cart-receipt-id{font-size:12px;color:#bdb0a0;margin:0 0 12px}
+.cart-receipt-items{list-style:none;padding:0;margin:0}
+.cart-receipt-items li,.cart-receipt-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff12}
+.cart-receipt-items li>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.cart-receipt-items li small{font-size:12px;color:#bdb0a0}
+.cart-receipt-total{border:0;padding-bottom:0;font-weight:700;color:#edcc92}
+.cart-receipt-note{text-align:center;font-size:12px;line-height:1.7;color:#bdb0a0;max-width:34ch;margin:0}
