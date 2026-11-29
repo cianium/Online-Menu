@@ -126,3 +126,13 @@ test('Backup restore is a native keyboard button and all new labels are translat
  assert.match(panel,/restoreButton.isConnected && !restoreButton.disabled\) restoreButton.focus\(\)/);
  for(const label of ['داده‌های منو','خروجی JSON','بازیابی JSON'])assert.ok(read('admin/admin-i18n.js').includes(JSON.stringify(label)+': ['),label);
 });
+
+
+test('Unimplemented gateways fail closed at the server boundary and are not silently rerouted',()=>{
+ const edge=read('supabase/functions/romano-payment/index.ts'),js=read('js/commerce.js'),admin=read('admin/index.html');
+ assert.match(edge,/body\.provider !== undefined && body\.provider !== "zarinpal"/);
+ assert.match(edge,/context\.provider !== "zarinpal" \|\| context\.sandbox === true/);
+ assert.match(edge,/redirect: "error"/);
+ assert.match(js,/provider:"zarinpal", idempotencyKey/);
+ for(const id of ['sep','zibal'])assert.match(admin,new RegExp('<option value="'+id+'" disabled>'));
+});
