@@ -29,6 +29,7 @@ const mime = new Map(Object.entries({
 }));
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Ramen-Preview', 'standalone');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('X-Frame-Options', 'DENY');

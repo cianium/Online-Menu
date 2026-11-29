@@ -288,6 +288,8 @@
       "داده‌ها در تب دیگری تغییر کرده‌اند. پیش از بارگذاری مجدد، تغییرات فرم را یادداشت کنید.": ["Data changed in another tab. Note your form edits before reloading.", "Veriler başka bir sekmede değişti. Yenilemeden önce form düzenlemelerinizi not edin.", "تغيرت البيانات في تبويب آخر. دوّن تعديلات النموذج قبل إعادة التحميل."],
       "ذخیره انجام نشد. اطلاعات فرم حفظ شده است؛ دوباره تلاش کنید.": ["Save failed. Your form is preserved; please retry.", "Kayıt başarısız. Formunuz korundu; tekrar deneyin.", "تعذر الحفظ. تم الاحتفاظ بمحتوى النموذج؛ حاول مجددًا."],
       "نشست شما پایان یافته است. دوباره وارد شوید.": ["Your session expired. Sign in again.", "Oturumunuz sona erdi. Tekrar giriş yapın.", "انتهت جلستك. سجّل الدخول مجددًا."],
+      "خروج از حساب تأیید نشد. برای حفظ امنیت، پنل قفل شده است. دوباره تلاش کنید.": ["Sign-out was not confirmed. The panel is locked. Try again.", "Çıkış doğrulanmadı. Panel kilitlendi. Tekrar deneyin.", "لم يتم تأكيد تسجيل الخروج. تم قفل اللوحة. حاول مجددًا."],
+      "برای ورود به مدیریت، دسترسی مدیر لازم است.": ["Administrator access is required.", "Yönetici erişimi gerekli.", "يلزم الحصول على صلاحية المدير."],
       "نسخه آزمایشی محلی": ["Local demo", "Yerel demo", "نسخة تجريبية محلية"],
       "متصل به سرور": ["Connected to server", "Sunucuya bağlı", "متصل بالخادم"],
       "ذخیره انجام نشد": ["Save failed", "Kayıt başarısız", "تعذر الحفظ"],

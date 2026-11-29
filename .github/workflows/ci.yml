@@ -78,3 +78,4 @@ jobs:
       - run: npm --prefix backend ci
       - run: npm run backend:migrate
       - run: node --test backend/qa/phone-auth-http.test.mjs
+      - run: node --test backend/qa/sms-settings-http.test.mjs

@@ -288,7 +288,15 @@ function initializeAccessGate() {
                 if(email!=="demo-admin" || password!=="Demo-Only-2026") {showGateError("شناسه یا رمز عبور آزمایشی نادرست است.");return;}
                 // Public demonstration gate, not authorization or a secret.
                 try{sessionStorage.setItem(demoAdminSessionKey,"1");}catch{}
-            } else await window.RomanoAPI.login(email, password);
+            } else {
+                await window.RomanoAPI.login(email,password);
+                const session=await window.RomanoAPI.me();
+                if(!session?.user||!session.membership){
+                    await window.RomanoAPI.logout();
+                    showGateError("برای ورود به مدیریت، دسترسی مدیر لازم است.");
+                    return;
+                }
+            }
             form.reset();
             setGateOpen(false);
             await startAdmin();
@@ -306,12 +314,19 @@ function initializeAccessGate() {
     });
 }
 
-function showLoadFailure() {
+function showLoadFailure(message, action=()=>location.reload()) {
     document.querySelector(".admin-app").inert = true;
     const panel = document.querySelector("#admin-load-error");
     panel.hidden = false;
-    panel.querySelector("button").onclick = () => location.reload();
+    if(message)panel.querySelector("p").textContent=window.ROMANO_ADMIN_I18N.translate(message);
+    const retry=panel.querySelector("button");
+    retry.onclick=action;
+    retry.focus({preventScroll:true});
 }
+document.addEventListener("romano:admin-session-expired",()=>{
+    if(adminInitialized&&!adminDemoMode&&!logoutPending)
+        showLoadFailure("نشست شما پایان یافته است. دوباره وارد شوید.");
+});
 
 async function bootAdmin() {
     initializeAccessGate();
@@ -564,7 +579,7 @@ async function syncRemoteSnapshot(snapshot = {}) {
     const payload = {
         // "replace": the admin state is authoritative, so deleted items are deleted on the server too.
         mode: "replace",
-        restaurant: (() => { const r = snapshot.restaurant || state.restaurant || {}; return { name: r.name || "ROMANO", tagline: r.tagline || "", description: r.description || "", phone: r.phone || "", address: r.address || "", instagram: r.instagram === "#" ? "" : (r.instagram || ""), currency: r.currency || undefined, ...withTranslations(r) }; })(),
+        restaurant: (() => { const r = snapshot.restaurant || state.restaurant || {}; return { name: r.name || "RAMEN", tagline: r.tagline || "", description: r.description || "", phone: r.phone || "", address: r.address || "", instagram: r.instagram === "#" ? "" : (r.instagram || ""), currency: r.currency || undefined, ...withTranslations(r) }; })(),
         categories,
         products
     };
@@ -2741,12 +2756,18 @@ async function handleSettingsSubmit(event) {
    ADMIN SESSION
 ========================================================= */
 
+let logoutPending=false;
 async function logoutAdmin() {
-    try{sessionStorage.removeItem(demoAdminSessionKey);}catch{}
+    if(logoutPending)return;
+    logoutPending=true;
+    document.querySelector(".admin-app").inert=true;
     try {
-        if (window.RomanoAPI?.enabled) await window.RomanoAPI.logout();
-    } catch (error) { console.error("Admin logout error:", error); }
-    window.location.reload();
+        if(window.RomanoAPI?.enabled)await window.RomanoAPI.logout();
+        else sessionStorage.removeItem(demoAdminSessionKey);
+        window.location.reload();
+    } catch {
+        showLoadFailure("خروج از حساب تأیید نشد. برای حفظ امنیت، پنل قفل شده است. دوباره تلاش کنید.",logoutAdmin);
+    } finally {logoutPending=false;}
 }
 
 /* =========================================================
