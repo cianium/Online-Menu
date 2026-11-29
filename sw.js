@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r29-minimal-checkout`;
+const CACHE_NAME = `${menuCachePrefix}r29-checkout-hardening`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
