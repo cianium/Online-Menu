@@ -249,7 +249,8 @@ const readyCustomer = async page => {
       await gateways.locator('[value='+id+']').check();
       assert.equal(await gateways.locator('input:checked').inputValue(),id);
     }
-    assert.ok((await gateways.locator('.cart-gateway-notice').innerText()).includes('No money is charged'));
+    assert.ok((await customer.locator('#commerce-local-notice').innerText()).includes('No payment is taken.'));
+    assert.equal(await customer.locator('#commerce-demo-status').isVisible(),false);
     await admin.evaluate(()=>navigateTo('settings'));
     const demoGateways=admin.locator('#demo-payment-gateways');
     await demoGateways.waitFor({state:'visible'});
@@ -271,12 +272,24 @@ const readyCustomer = async page => {
     await gateways.locator('[value=zibal]').check();
     await customer.setViewportSize({width:320,height:568});
     assert.ok(await customer.locator('#commerce-drawer .commerce-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
-    assert.equal(await customer.locator('#commerce-submit').innerText(),'Save sample order');
+    assert.equal(await customer.locator('#commerce-submit').innerText(),'Place order');
     await customer.setViewportSize({width:390,height:844});
     await customer.locator('#commerce-submit').click();
     await customer.waitForFunction(()=>RomanoCustomerEntry.current()?.orders.length===1);
-    assert.ok((await customer.locator('#commerce-demo-status').innerText()).includes('nothing was sent to the restaurant'));
-    assert.equal(await customer.locator('#commerce-demo-status').isVisible(),true);
+    const receipt=customer.locator('#commerce-demo-status');
+    await receipt.locator('h3').waitFor({state:'visible'});
+    assert.equal(await receipt.locator('h3').innerText(),'Order saved');
+    assert.ok((await receipt.innerText()).includes('nothing was sent to the restaurant'));
+    assert.equal(await customer.locator('#commerce-items').isVisible(),false);
+    assert.equal(await customer.locator('#commerce-submit').isVisible(),false);
+    assert.equal(await receipt.locator('.cart-receipt-items li').count(),1);
+    assert.equal(await receipt.locator('.cart-receipt-total bdi').innerText(),await customer.evaluate(()=>OnlineMenuMoney.formatCatalog(RomanoCustomerEntry.current().orders[0].total,{currency:RomanoCustomerEntry.current().orders[0].currency,language:'en'})));
+    assert.ok(await receipt.locator('.cart-receipt-id bdi').innerText());
+    await customer.locator('#hp-continue').click();
+    await customer.evaluate(()=>RomanoCommerce.open());
+    assert.equal(await receipt.isVisible(),false);
+    assert.equal(await customer.locator('.commerce-empty').isVisible(),true);
+    await customer.locator('#hp-continue').click();
     await admin.waitForFunction(()=>document.querySelector('#demo-members-list').textContent.includes('Sample order count: 1'));
     await admin.evaluate(()=>navigateTo('orders'));
     assert.equal(await admin.locator('.sample-order-ticket').count(),1);

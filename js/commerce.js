@@ -72,7 +72,7 @@
   let polling = false;
   let paymentPending = false;
   let submitting = false;
-  let demoOrderSaved = false;
+  let demoReceipt = null;
 
   function read(key, fallback) {
     try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; } catch { return fallback; }
@@ -200,10 +200,10 @@
   const panelText = () => panelWords[lang()] || panelWords.fa;
   // All new customer-facing copy is localized; no demo action reaches restaurant staff.
   const hospitality = {
-    fa:{services:"خدمات مهمان",quick:"خدمات میز",waiter:"فراخوان گارسون",bill:"درخواست صورتحساب",water:"درخواست آب",napkin:"درخواست دستمال",local:"درخواست‌ها فقط در این مرورگر شبیه‌سازی می‌شوند و به پرسنل ارسال نمی‌شوند.",unconnected:"خدمات آنلاین میز هنوز فعال نیست.",selectTable:"برای خدمات میز، QR معتبر میز را باز کنید.",request:"درخواست آزمایشی ثبت شد",cancel:"لغو درخواست",review:"ثبت نظر و امتیاز",suggest:"سفارش خود را کامل کنید",unit:"قیمت واحد",undo:"بازگرداندن",removed:"محصول حذف شد",continue:"بازگشت به منو",summary:"خلاصه سفارش",noteLocal:"فقط توضیحات ساختگی وارد کنید.",demo:"نسخه آزمایشی؛ سفارش ارسال نمی‌شود."},
-    en:{services:"Guest services",quick:"Table services",waiter:"Call waiter",bill:"Request bill",water:"Request water",napkin:"Request napkins",local:"Requests are simulated in this browser only; nothing is sent to staff.",unconnected:"Online table services are not enabled.",selectTable:"Open a valid table QR to use table services.",request:"Sample request saved",cancel:"Cancel request",review:"Rating & feedback",suggest:"Complete your order",unit:"Unit price",undo:"Undo",removed:"Item removed",continue:"Back to menu",summary:"Order summary",noteLocal:"Use fictional notes only.",demo:"Demo only; orders are not sent."},
-    tr:{services:"Misafir hizmetleri",quick:"Masa hizmetleri",waiter:"Garson çağır",bill:"Hesap iste",water:"Su iste",napkin:"Peçete iste",local:"İstekler yalnızca bu tarayıcıda simüle edilir; personele gönderilmez.",unconnected:"Çevrimiçi masa hizmetleri etkin değil.",selectTable:"Masa hizmetleri için geçerli masa QR kodunu açın.",request:"Örnek istek kaydedildi",cancel:"İsteği iptal et",review:"Puan ve geri bildirim",suggest:"Siparişinizi tamamlayın",unit:"Birim fiyat",undo:"Geri al",removed:"Ürün kaldırıldı",continue:"Menüye dön",summary:"Sipariş özeti",noteLocal:"Yalnızca kurgusal not yazın.",demo:"Demo; siparişler gönderilmez."},
-    ar:{services:"خدمات الضيوف",quick:"خدمات الطاولة",waiter:"استدعاء النادل",bill:"طلب الفاتورة",water:"طلب الماء",napkin:"طلب المناديل",local:"تُحاكى الطلبات في هذا المتصفح فقط ولا تُرسل للموظفين.",unconnected:"خدمات الطاولة عبر الإنترنت غير مفعلة.",selectTable:"افتح رمز QR صالحًا للطاولة لاستخدام الخدمات.",request:"حُفظ الطلب التجريبي",cancel:"إلغاء الطلب",review:"التقييم والملاحظات",suggest:"أكمل طلبك",unit:"سعر الوحدة",undo:"تراجع",removed:"تم حذف المنتج",continue:"العودة إلى القائمة",summary:"ملخص الطلب",noteLocal:"اكتب ملاحظات وهمية فقط.",demo:"نسخة تجريبية؛ لا تُرسل الطلبات."}
+    fa:{services:"خدمات مهمان",waiter:"فراخوان گارسون",review:"ثبت نظر و امتیاز",suggest:"سفارش خود را کامل کنید",unit:"قیمت واحد",undo:"بازگرداندن",removed:"محصول حذف شد",continue:"بازگشت به منو",summary:"خلاصه سفارش",demo:"سفارش فقط در این مرورگر ذخیره می‌شود؛ پرداختی انجام نمی‌شود."},
+    en:{services:"Guest services",waiter:"Call waiter",review:"Rating & feedback",suggest:"Complete your order",unit:"Unit price",undo:"Undo",removed:"Item removed",continue:"Back to menu",summary:"Order summary",demo:"Saved in this browser only. No payment is taken."},
+    tr:{services:"Misafir hizmetleri",waiter:"Garson çağır",review:"Puan ve geri bildirim",suggest:"Siparişinizi tamamlayın",unit:"Birim fiyat",undo:"Geri al",removed:"Ürün kaldırıldı",continue:"Menüye dön",summary:"Sipariş özeti",demo:"Yalnızca bu tarayıcıya kaydedilir; ödeme alınmaz."},
+    ar:{services:"خدمات الضيوف",waiter:"استدعاء النادل",review:"التقييم والملاحظات",suggest:"أكمل طلبك",unit:"سعر الوحدة",undo:"تراجع",removed:"تم حذف المنتج",continue:"العودة إلى القائمة",summary:"ملخص الطلب",demo:"يُحفظ الطلب في هذا المتصفح فقط؛ لن يتم الدفع."}
   };
   const h = key => hospitality[lang()]?.[key] || hospitality.fa[key];
   let lastRemoved = null;
@@ -419,12 +419,12 @@
         </header>
         <div class="commerce-scroll">
         <div class="commerce-order-status" id="commerce-order-status" hidden></div>
-        <p class="ramen-contact-note" id="commerce-demo-status" role="status" hidden></p>
+        <section id="commerce-demo-status" hidden></section>
         <div class="commerce-items" id="commerce-items"></div>
         <div class="hp-undo" id="hp-undo" hidden><span>${safe(h("removed"))}</span><button type="button" id="hp-undo-button">${safe(h("undo"))}</button></div>
         <section class="hp-suggestions" id="hp-suggestions" hidden></section>
         <div class="commerce-options" id="commerce-options">
-          <label class="commerce-note"><span>${safe(t("note"))}</span><textarea id="commerce-notes" maxlength="1000" rows="2" placeholder="${safe(t("noteHint"))}">${safe(orderNotes)}</textarea><span id="hp-note-local" hidden>${safe(h("noteLocal"))}</span></label>
+          <label class="commerce-note"><span>${safe(t("note"))}</span><textarea id="commerce-notes" maxlength="1000" rows="2" placeholder="${safe(t("noteHint"))}">${safe(orderNotes)}</textarea></label>
           <div id="hp-offer" hidden><label for="hp-code">${safe(x(1))}</label><div class="hp-code-row"><input id="hp-code" maxlength="24" value="${safe(couponCode)}" dir="ltr" autocomplete="off"><button type="button" id="hp-apply">${safe(x(2))}</button></div><p id="hp-bundle" class="hp-context" hidden></p><p id="hp-coupon-status" role="status"></p></div>
           <p id="hp-points" class="hp-context" hidden></p>
           <fieldset class="commerce-pay-method"><legend>${safe(panelText().methods)}</legend>
@@ -436,6 +436,7 @@
         <div class="commerce-checkout" id="commerce-checkout">
           <div class="hp-summary">${safe(h("summary"))}</div><div class="commerce-total-row" id="hp-subtotal" hidden><span>${safe(subtotalText())}</span><strong id="hp-subtotal-value"></strong></div><div class="commerce-total-row" id="hp-discount" hidden><span>${safe(x(0))}</span><strong id="hp-discount-value"></strong></div><div class="commerce-total-row"><span>${safe(t("total"))}</span><strong id="commerce-total"></strong></div>
           <p class="commerce-message" id="commerce-message" role="alert"></p>
+          <small id="commerce-local-notice" hidden>${safe(h("demo"))}</small>
           <button class="commerce-submit" id="commerce-submit" type="button">${safe(t("checkout"))}</button>
         </div>
       </section>
@@ -489,6 +490,7 @@
     const backdrop = document.querySelector(".commerce-backdrop");
     if (!drawer || drawer.classList.contains("is-open") || document.querySelector(".main-navigation.is-open,.product-modal.is-open,dialog[open]")) return;
     connectAssets.loadCart().then(()=>{if(drawer.isConnected&&drawer.classList.contains("is-open"))renderSession();}).catch(()=>{});
+    document.getElementById("r17-cart-feedback")?.classList.remove("is-visible");
     cartFocusOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     render();
     drawer.inert = false;
@@ -509,7 +511,7 @@
     if (!drawer?.classList.contains("is-open")) return;
     drawer.classList.remove("is-open");
     window.RamenOverlayHistory.leave("cart");
-    zeroItems.clear();
+    zeroItems.clear();demoReceipt=null;
     drawer.inert = true;
     drawer.setAttribute("aria-hidden", "true");
     const backdrop = document.querySelector(".commerce-backdrop");
@@ -568,12 +570,13 @@
     if (!item || !(item.price > 0) || submitting || !Number.isSafeInteger(quantity) || quantity < 1) return false;
     const previous = Number(cart[id] || 0);
     if (quantity > 99 - previous) { showAddFeedback(item, false); return false; }
-    demoOrderSaved=false;
+    demoReceipt=null;
     zeroItems.delete(id);
     cart[id] = previous + quantity;
     save(cartKey(), cart);
     render();
-    showAddFeedback(item, true);
+    if(!document.querySelector("#commerce-drawer.is-open"))showAddFeedback(item, true);
+    else announce(feedbackWords[lang()]?.[0]||feedbackWords.fa[0]);
     return true;
   }
   function change(id, delta) {
@@ -681,12 +684,16 @@
     renderPaymentMethods();
     const demo=isDemo();
     const notice=document.querySelector('#commerce-demo-status');
-    if(notice){notice.hidden=!demo;notice.textContent=demo?(demoOrderSaved?window.RomanoCustomerEntry.t("saved"):h("demo")):"";}
+    const receipt=demo&&!count()&&window.RomanoCustomerEntry?.current()?.orders.find(o=>o.id===demoReceipt);
+    notice.hidden=!receipt;
+    document.querySelector("#commerce-items").hidden=!!receipt;
+    document.querySelector("#commerce-local-notice").hidden=!demo;
+    if(receipt){if(window.RamenCartCheckout)RamenCartCheckout.receipt(notice,receipt,lang());else notice.textContent=RomanoCustomerEntry.t("saved");}
+    else notice.replaceChildren();
     const pay=document.querySelector('.commerce-pay-method');
     if(pay)pay.hidden=demo&&!window.RamenCartCheckout;
     const notes=document.querySelector('.commerce-note');
     if(notes)notes.hidden=false;
-    document.querySelector("#hp-note-local").hidden=!demo;
     if(demo)badge.hidden=true;
     const message=document.querySelector('#commerce-message');
     if(message && !demo && !tableSession && count()>0 && !message.textContent)message.textContent=t('scan');
@@ -843,9 +850,10 @@
           return saved;
         });
         if(order){
-          demoOrderSaved=true;
+          demoReceipt=order.id;
+          render();
           announce(entry.t("saved"));
-          if(document.querySelector("#commerce-drawer.is-open"))document.querySelector("#commerce-title")?.focus({preventScroll:true});
+          if(document.querySelector("#commerce-drawer.is-open")){const receipt=document.querySelector("#commerce-demo-status");receipt.scrollIntoView({block:"start"});(receipt.querySelector("h3")||document.querySelector("#commerce-title"))?.focus({preventScroll:true});}
           try{const engine=window.RomanoConnectDemo;if(engine&&order.connectVisitId){const s=engine.sessionForCurrent();if(s.visitId===order.connectVisitId)await engine.get(s);}}catch{/* later chat refresh reconciles */}
           document.dispatchEvent(new CustomEvent("romano:demo-membership-changed"));
         }
