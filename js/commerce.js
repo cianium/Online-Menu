@@ -656,7 +656,7 @@
     }
     const submit = document.querySelector("#commerce-submit");
     submit.disabled = amount === 0 || submitting;
-    submit.textContent = submitting ? t("sending") : ({fa:"پرداخت",en:"Payment",tr:"Ödeme",ar:"الدفع"}[lang()]||"Payment");
+    submit.textContent = submitting ? t("sending") : t("checkout");
     renderStatus();
     renderSession();
     renderModalQuantity();
@@ -667,7 +667,7 @@
     const later=document.querySelector('input[name="commerce-payment"][value="later"]');
     if(!online) return;
     const enabled=!standalone&&tableSession?.paymentOnlineEnabled===true;
-    if(window.RamenCartCheckout){window.RamenCartCheckout.render({language:lang(),demo:isDemo(),enabled,submitting});return;}
+    if(window.RamenCartCheckout){RamenCartCheckout.render({language:lang(),demo:isDemo(),enabled,submitting});return;}
     online.disabled=!enabled;
     if(online.closest("label")) online.closest("label").hidden=!enabled;
     if(!enabled && online.checked && later) later.checked=true;
@@ -846,7 +846,6 @@
           demoOrderSaved=true;
           announce(entry.t("saved"));
           if(document.querySelector("#commerce-drawer.is-open"))document.querySelector("#commerce-title")?.focus({preventScroll:true});
-          // Update an existing chat's verified order context without affecting the saved order.
           try{const engine=window.RomanoConnectDemo;if(engine&&order.connectVisitId){const s=engine.sessionForCurrent();if(s.visitId===order.connectVisitId)await engine.get(s);}}catch{/* later chat refresh reconciles */}
           document.dispatchEvent(new CustomEvent("romano:demo-membership-changed"));
         }
@@ -855,6 +854,7 @@
       return;
     }
     if (!tableSession) { showMessage(t("scan")); return; }
+    if (document.querySelector('[name="commerce-payment"][value="online"]')?.checked && (!tableSession.paymentOnlineEnabled || document.querySelector('[name="commerce-gateway"]:checked')?.value && document.querySelector('[name="commerce-gateway"]:checked').value!=="zarinpal")) { showMessage(t("paymentError")); return; }
     if (typeof menuDataMode === "undefined" || menuDataMode !== "public") { showMessage(t("submitError")); return; }
     const payment = document.querySelector('input[name="commerce-payment"]:checked')?.value === "online" && tableSession.paymentOnlineEnabled===true ? "online" : "later";
     submitting = true; render(); showMessage("");
@@ -969,9 +969,7 @@
       openQrSession(); paymentReturn();
       if (activeOrder?.id && !["completed", "rejected", "cancelled"].includes(activeOrder.status)) startPolling();
     }
-    // Enhance synchronously at the actual render boundary, not on a delayed click.
-    // This keeps the cart actions present after filtering/refresh and avoids moving
-    // the opener after the product dialog has already restored keyboard focus.
+    // Enhance cards at render time, before focus restoration.
     document.addEventListener("visibilitychange", () => { if (!document.hidden && pollTimer) pollOrder(); });
     document.addEventListener("romano:catalog-rendered", enhanceProducts);
     document.addEventListener("romano:product-opened", enhanceProducts);
