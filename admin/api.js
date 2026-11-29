@@ -31,6 +31,10 @@
       return request(path, { ...options, __retried: true });
     }
     if (!response.ok) {
+      if(response.status===401&&path.startsWith("/admin/")) {
+        csrfToken=null;
+        document.dispatchEvent(new Event("romano:admin-session-expired"));
+      }
       const error = new Error(body?.error?.message || `Request failed (${response.status}).`);
       error.status = response.status;
       error.code = body?.error?.code || "REQUEST_ERROR";
@@ -41,8 +45,8 @@
   }
 
   /**
-   * Probe the backend once. When the API route is absent (including JSON 404
-   * responses from an un-deployed Edge Function), use the local demo store.
+   * A production failure is never a signal to switch to local data.
+   * Only an explicit standalone export or the loopback preview can use the demo.
    * Resolves to { available: boolean, session: object | null }.
    */
   async function detect() {
@@ -50,7 +54,9 @@
     if (!canUseBackend) return { available: false, session: null };
     const response = await fetch(`${API_PREFIX}/auth/me`, { credentials: "include", cache: "no-store", redirect: "error", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
     const isJson = (response.headers.get("content-type") || "").includes("application/json");
-    if (response.status === 404) {
+    if (response.status === 404 && !isJson &&
+        ["127.0.0.1","localhost","[::1]"].includes(location.hostname) &&
+        response.headers.get("X-Ramen-Preview")==="standalone") {
       backendAvailable = false;
       return { available: false, session: null };
     }
@@ -75,7 +81,11 @@
       if (data?.csrfToken) csrfToken = data.csrfToken;
       return data;
     },
-    logout: async () => { try { return await request("/auth/logout", { method: "POST", body: JSON.stringify({}) }); } finally { csrfToken = null; } },
+    logout: async () => { try {
+      const data=await request("/auth/logout",{method:"POST",body:JSON.stringify({})});
+      if(data?.loggedOut!==true)throw Error("Logout was not acknowledged");
+      return data;
+    } finally { csrfToken=null; } },
     uploadImage: dataUrl => request("/admin/media", { method: "POST", signal: AbortSignal.timeout(60000), body: JSON.stringify({ dataUrl }) }),
     adminData: () => request("/admin/data"),
     smsSettings: () => request('/admin/sms-settings'),

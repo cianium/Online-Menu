@@ -24,3 +24,10 @@ test('Managed SMS off without keys and every settings operation requires owner',
  const resolve=managedSms({env:{},db,transaction:db,legacy:{enabled:false},adminRoute:(method,path,role)=>routes.push({method,path,role}),audit:db,ok:db});
  assert.deepEqual(await resolve(),{enabled:false});assert.equal(routes.length,4);assert.ok(routes.every(r=>r.role==='owner'));
 });
+
+test('Managed SMS preserves owner-only recovery when provider is disabled or database fails',async()=>{
+ const env={PHONE_AUTH_SMS_CONFIG_KEY:'ab'.repeat(32),PHONE_AUTH_SECRET:'z'.repeat(48)},db=async()=>{throw Error('db unavailable');};
+ const args={env,db,transaction:db,legacy:{enabled:false},adminRoute:()=>{},audit:db,ok:db};
+ assert.deepEqual(await managedSms(args)(),{enabled:false,passwordOwnerOnly:true});
+ assert.throws(()=>managedSms({...args,legacy:{enabled:true}}));
+});

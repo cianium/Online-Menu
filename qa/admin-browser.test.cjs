@@ -492,11 +492,15 @@ await check('Order filter group accessible name is localized in all four languag
   });
   // Mocked HTTP contract tests exercise frontend handling, not PostgreSQL or authorization.
   const remote={restaurant:{name:'Remote',currency:'TRY'},categories:[],products:[]};
-  let writes=0,failSave=false,delaySave=0,uploads=0,branchPosts=0;
+  let writes=0,failSave=false,delaySave=0,uploads=0,branchPosts=0,logoutFails=true;
   await context.route('**/api/v1/**',async route=>{
     const u=new URL(route.request().url());let data;
     if(u.pathname.endsWith('/auth/me'))data={user:{id:'u'},membership:{restaurant_id:'test',role:'manager'}};
     else if(u.pathname.endsWith('/auth/csrf'))data={csrfToken:'test'};
+    else if(u.pathname.endsWith('/auth/logout')){
+      if(logoutFails)return route.fulfill({status:503,contentType:'application/json',body:'{"error":{}}'});
+      data={loggedOut:true};
+    }
     else if(u.pathname.endsWith('/admin/data'))data=remote;
     else if(u.pathname.endsWith('/admin/branches')){
       if(route.request().method()==='POST')branchPosts++;
@@ -561,6 +565,21 @@ await check('Order filter group accessible name is localized in all four languag
     await page.locator('[data-product-action=toggle]').click();
     await page.waitForFunction(()=>!saveInProgress);
     assert.equal(uploads,1);
+  });
+  await check('Failed logout locks the real admin until an acknowledged retry',async()=>{
+    await page.evaluate(()=>logoutAdmin());
+    await page.locator('#admin-load-error').waitFor({state:'visible'});
+    assert.equal(await page.locator('.admin-app').evaluate(n=>n.inert),true);
+    logoutFails=false;
+    await Promise.all([page.waitForEvent('load'),page.locator('#admin-load-error button').click()]);
+    await page.waitForFunction(()=>adminInitialized&&!document.querySelector('.admin-app').inert);
+  });
+  await check('JSON 404 must not enter writable demo',async()=>{
+    await context.unrouteAll();
+    await context.route('**/api/v1/**',r=>r.fulfill({status:404,contentType:'application/json',body:'{"error":{"code":"NOT_FOUND"}}'}));
+    await page.reload();await page.locator('#admin-load-error').waitFor();
+    assert.equal(await page.evaluate(()=>document.querySelector('.admin-app').inert),true);
+    assert.equal(await page.locator('#admin-mode-banner').isVisible(),false);
   });
   await check('Service outage is blocked instead of writable demo fallback',async()=>{
     await context.unrouteAll();

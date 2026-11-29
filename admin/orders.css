@@ -64,3 +64,6 @@
 #sms-settings .sms-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 #sms-settings .sms-actions button{flex:1 1 150px;min-height:44px}
 #sms-settings p{overflow-wrap:anywhere;line-height:1.6}
+
+#sms-settings .sms-credit{font-variant-numeric:tabular-nums;color:#e3cfaf;min-height:1.4em}
+#sms-settings>button{min-height:44px;margin-top:12px;width:100%}

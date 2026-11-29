@@ -612,10 +612,12 @@ async function routes(api) {
     if (!user?.active || !user.password_hash || !passwordOk) {
       return reply.code(401).send(fail('INVALID_CREDENTIALS', 'Email or password is incorrect.', request.id));
     }
-    if(activePhone.provider==='melipayamak'&&!(await listMemberships(user.id)).some(m=>m.role==='owner'))throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
+    if(activePhone.passwordOwnerOnly&&!(await listMemberships(user.id)).some(m=>m.role==='owner'))throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
     const token = randomToken(32);
     const csrf = randomToken(24);
     await inTransaction(async client => {
+      const previous=request.cookies[SESSION_COOKIE];
+      if(previous)await client.query('delete from sessions where session_hash=$1',[sha256(previous)]);
       await client.query('delete from sessions where expires_at <= now()');
       await client.query(`delete from sessions where id in (select id from sessions where user_id = $1 order by created_at desc offset $2)`, [user.id, MAX_SESSIONS_PER_USER - 1]);
       await client.query('insert into sessions(user_id, session_hash, csrf_hash, expires_at) values($1,$2,$3,$4)',
