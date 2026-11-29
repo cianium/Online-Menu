@@ -179,8 +179,8 @@ Deno.serve(async (request) => {
         p_idempotency_key: idempotencyKey,
       });
 
-      if (context.provider !== "zarinpal" || context.sandbox === true) throw new Error("PAYMENT_GATEWAY_NOT_CONFIGURED");
-      const providerBase = baseUrl(false);
+      if (context.provider !== "zarinpal") throw new Error("PAYMENT_GATEWAY_NOT_CONFIGURED");
+      const providerBase = baseUrl(context.sandbox === true);
       if (context.status === "requested" && typeof context.authority === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(context.authority)) {
         return response(success({
           attemptId: context.attemptId,
