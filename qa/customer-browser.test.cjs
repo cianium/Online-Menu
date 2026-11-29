@@ -139,6 +139,8 @@ async function ready(p){
    assert.equal(await dialog.locator('.hp-service-action:disabled').count(),1,'no table context must not simulate requests');
    assert.equal(await dialog.locator('.connect-chip').count(),1);
    assert.ok((await dialog.locator('.hp-service-notice').textContent()).trim());
+   assert.doesNotMatch(await dialog.innerText(),/undefined|null/);
+   assert.ok((await dialog.locator('.hp-service-action').first().getAttribute('aria-label')).trim());
    assert.equal(await dialog.locator('a[href^="tel:"]').count(),0,'sample phone must not initiate a call');
    assert.equal(await dialog.locator('.connect-call').isDisabled(),true);
    assert.equal(await dialog.locator('.connect-call').isHidden(),true);

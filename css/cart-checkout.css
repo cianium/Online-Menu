@@ -47,3 +47,9 @@
 .cart-receipt-items li small{font-size:12px;color:#bdb0a0}
 .cart-receipt-total{border:0;padding-bottom:0;font-weight:700;color:#edcc92}
 .cart-receipt-note{text-align:center;font-size:12px;line-height:1.7;color:#bdb0a0;max-width:34ch;margin:0}
+
+/* Compact empty state and resilient receipt rows on narrow mobile screens. */
+#commerce-drawer .commerce-empty{padding:28px 12px;min-height:0;line-height:1.7;text-align:center}
+#commerce-drawer .cart-receipt-details{box-sizing:border-box;min-width:0}
+#commerce-drawer .cart-receipt-items li>bdi,#commerce-drawer .cart-receipt-total>bdi{flex:0 1 auto;max-width:50%;overflow-wrap:anywhere;text-align:end}
+#commerce-drawer .cart-receipt-items li>span{flex:1 1 0}
