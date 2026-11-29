@@ -87,6 +87,7 @@ async function zarinpalRequest(base: string, path: string, body: Record<string, 
   try {
     const result = await fetch(`${base}${path}`, {
       method: "POST",
+      redirect: "error",
       signal: controller.signal,
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify(body),
@@ -164,6 +165,11 @@ Deno.serve(async (request) => {
       const token = parseCookie(request.headers.get("cookie"), SESSION_COOKIE);
       if (!/^[A-Za-z0-9_-]{32,160}$/.test(token)) throw new Error("TABLE_SESSION_REQUIRED");
       const body = await readJson(request);
+      // The current database contract supports only Zarinpal. Never silently
+      // route a requested SEP/Zibal payment to another merchant or PSP.
+      if (body.provider !== undefined && body.provider !== "zarinpal") {
+        throw new Error("PAYMENT_GATEWAY_NOT_CONFIGURED");
+      }
       const orderId = typeof body.orderId === "string" ? body.orderId : "";
       const idempotencyKey = typeof body.idempotencyKey === "string" ? body.idempotencyKey : "";
       if (!/^[0-9a-f-]{36}$/i.test(orderId)) throw new Error("INVALID_PAYMENT_REQUEST");
@@ -173,8 +179,9 @@ Deno.serve(async (request) => {
         p_idempotency_key: idempotencyKey,
       });
 
-      const providerBase = baseUrl(context.sandbox === true);
-      if (context.status === "requested" && typeof context.authority === "string") {
+      if (context.provider !== "zarinpal" || context.sandbox === true) throw new Error("PAYMENT_GATEWAY_NOT_CONFIGURED");
+      const providerBase = baseUrl(false);
+      if (context.status === "requested" && typeof context.authority === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(context.authority)) {
         return response(success({
           attemptId: context.attemptId,
           redirectUrl: `${providerBase}/pg/StartPay/${context.authority}`,
@@ -214,12 +221,12 @@ Deno.serve(async (request) => {
       }
       const code = Number(provider?.data?.code);
       const authority = provider?.data?.authority;
-      if (code !== 100 || typeof authority !== "string") {
+      if (code !== 100 || typeof authority !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(authority)) {
         await rpc("romano_fail_payment_start", {
           p_attempt: context.attemptId,
           p_provider_code: Number.isFinite(code) ? code : -1,
           p_failure_code: `ZARINPAL_REQUEST_${Number.isFinite(code) ? code : "INVALID"}`,
-          p_requires_review: false,
+          p_requires_review: code === 100 || !Number.isFinite(code),
         });
         throw new Error("PAYMENT_PROVIDER_REJECTED");
       }
