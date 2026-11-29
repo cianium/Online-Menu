@@ -53,7 +53,8 @@
       rotateGuest = true;
       try { sessionStorage.removeItem("romano_connect_guest_v1"); } catch {}
     }
-    return Object.freeze({loadEngine,loadLive,loadChat,loadPanels,forgetGuest});
+    const loadCart=()=>Promise.all([asset("js/cart-checkout.js",()=>!!window.RamenCartCheckout),asset("css/cart-checkout.css",()=>[...document.styleSheets].some(s=>s.href===new URL("css/cart-checkout.css",base).href),true)]);
+    return Object.freeze({loadEngine,loadLive,loadChat,loadPanels,forgetGuest,loadCart});
   })();
   window.RomanoConnectAssets = connectAssets;
   const isDemo = () => typeof menuDataMode !== "undefined" && menuDataMode === "demo";
@@ -443,6 +444,7 @@
     document.querySelector("#commerce-cart-bar").addEventListener("click", openDrawer);
     document.querySelectorAll("[data-commerce-close]").forEach((button) => button.addEventListener("click", closeDrawer));
     document.querySelector("#commerce-submit").addEventListener("click", submitOrder);
+    document.querySelector(".commerce-pay-method").addEventListener("change",renderPaymentMethods);
     document.querySelector("#hp-continue").addEventListener("click",()=>{closeDrawer();navigateCustomerView("menu");});
     document.querySelector("#hp-code").addEventListener("input",event=>{couponCode=event.target.value;});
     document.querySelector("#hp-apply").addEventListener("click",()=>{
@@ -486,6 +488,7 @@
     const drawer = document.querySelector("#commerce-drawer");
     const backdrop = document.querySelector(".commerce-backdrop");
     if (!drawer || drawer.classList.contains("is-open") || document.querySelector(".main-navigation.is-open,.product-modal.is-open,dialog[open]")) return;
+    connectAssets.loadCart().then(()=>{if(drawer.isConnected&&drawer.classList.contains("is-open"))renderSession();}).catch(()=>{});
     cartFocusOrigin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     render();
     drawer.inert = false;
@@ -663,7 +666,8 @@
     const online=document.querySelector('input[name="commerce-payment"][value="online"]');
     const later=document.querySelector('input[name="commerce-payment"][value="later"]');
     if(!online) return;
-    const enabled=tableSession?.paymentOnlineEnabled===true;
+    const enabled=!standalone&&tableSession?.paymentOnlineEnabled===true;
+    if(window.RamenCartCheckout){window.RamenCartCheckout.render({language:lang(),demo:isDemo(),enabled,submitting});return;}
     online.disabled=!enabled;
     if(online.closest("label")) online.closest("label").hidden=!enabled;
     if(!enabled && online.checked && later) later.checked=true;
@@ -679,7 +683,7 @@
     const notice=document.querySelector('#commerce-demo-status');
     if(notice){notice.hidden=!demo;notice.textContent=demo?(demoOrderSaved?window.RomanoCustomerEntry.t("saved"):h("demo")):"";}
     const pay=document.querySelector('.commerce-pay-method');
-    if(pay)pay.hidden=demo;
+    if(pay)pay.hidden=demo&&!window.RamenCartCheckout;
     const notes=document.querySelector('.commerce-note');
     if(notes)notes.hidden=false;
     document.querySelector("#hp-note-local").hidden=!demo;
@@ -852,8 +856,8 @@
     }
     if (!tableSession) { showMessage(t("scan")); return; }
     if (typeof menuDataMode === "undefined" || menuDataMode !== "public") { showMessage(t("submitError")); return; }
+    const payment = document.querySelector('input[name="commerce-payment"]:checked')?.value === "online" && tableSession.paymentOnlineEnabled===true ? "online" : "later";
     submitting = true; render(); showMessage("");
-    const payment = document.querySelector('input[name="commerce-payment"]:checked')?.value || "later";
     try {
       const draft = {
         language: lang(),
