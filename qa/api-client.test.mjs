@@ -8,9 +8,10 @@ const source = Object.fromEntries(['js/public-api.js', 'admin/api.js'].map(file 
   [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]));
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: {'content-type':'application/json'} });
 const text = status => new Response('not JSON', {status, headers: {'content-type':'text/plain'}});
-function harness(file, responses, {search='', slug='', protocol='http:', standalone=false}={}) {
+const preview=()=>new Response('',{status:404,headers:{'content-type':'text/plain','X-Ramen-Preview':'standalone'}});
+function harness(file, responses, {search='', slug='', protocol='http:', hostname='example.invalid', standalone=false}={}) {
   const calls=[];
-  const location={protocol,search};
+  const location={protocol,search,hostname};
   const window={location};
   const fetch=async (url, options={})=>{
     calls.push({url,options});
@@ -19,9 +20,10 @@ function harness(file, responses, {search='', slug='', protocol='http:', standal
     if(next instanceof Error) throw next;
     return next;
   };
-  const document={body:{dataset:{restaurantSlug:slug}},querySelector:()=>standalone?{content:'standalone'}:null};
-  runInNewContext(source[file], {window, location, document, fetch, URLSearchParams, AbortController, AbortSignal, Headers, setTimeout, clearTimeout}, {filename:file});
-  return {api:window.RomanoPublicAPI ?? window.RomanoAPI,calls};
+  const events=[];
+  const document={body:{dataset:{restaurantSlug:slug}},querySelector:()=>standalone?{content:'standalone'}:null,dispatchEvent:event=>events.push(event.type)};
+  runInNewContext(source[file], {window, location, document, fetch, URLSearchParams, AbortController, AbortSignal, Headers, Event, setTimeout, clearTimeout}, {filename:file});
+  return {api:window.RomanoPublicAPI ?? window.RomanoAPI,calls,events};
 }
 const publicClient = (responses,options)=>harness('js/public-api.js',responses,options);
 const adminClient = (responses,options)=>harness('admin/api.js',responses,options);
@@ -69,13 +71,16 @@ test('Public: empty remote catalog remains empty; request parameters are encoded
   assert.equal(calls[0].url,'/api/v1/public/restaurants/a%2Fb%3Fx/menu?lang=tr%26bad');
   assert.equal(calls[0].options.credentials,'same-origin');
 });
-test('Admin: static/404 mode denies remote writes without sending another request',async()=>{
-  for(const response of [text(404),json(404,{error:{}})]) {
-    const {api,calls}=adminClient([response]);
-    const result=await api.detect();
-    assert.equal(result.available,false); assert.equal(result.session,null); assert.equal(api.enabled,false);
-    await assert.rejects(api.saveSnapshot({}),/not available/);
-    assert.equal(calls.length,1);
+test('Admin: marked loopback preview denies remote writes without sending another request',async()=>{
+  const {api,calls}=adminClient([preview()],{hostname:'127.0.0.1'});
+  const result=await api.detect();
+  assert.equal(result.available,false);assert.equal(result.session,null);assert.equal(api.enabled,false);
+  await assert.rejects(api.saveSnapshot({}),/not available/);
+  assert.equal(calls.length,1);
+});
+test('Admin: unmarked 404 and a remote preview marker fail closed',async()=>{
+  for(const [response,hostname] of [[text(404),'127.0.0.1'],[json(404,{error:{}}),'127.0.0.1'],[preview(),'example.invalid']]){
+    const {api}=adminClient([response],{hostname});await assert.rejects(api.detect(),/unavailable/);assert.equal(api.enabled,true);
   }
 });
 test('Admin: unauthorized session remains remote and requires login',async()=>{
@@ -113,14 +118,14 @@ test('Admin: order and branch identifiers are escaped in request paths',async()=
 });
 
 test('Admin: demo mode refuses explicit login and CSRF requests without fetching',async()=>{
-  const {api,calls}=adminClient([text(404)]);
+  const {api,calls}=adminClient([preview()],{hostname:'localhost'});
   await api.detect();
   await assert.rejects(api.login('test@example.invalid','test'),/not available/);
   await assert.rejects(api.csrf(),/not available/);
   assert.equal(calls.length,1);
 });
 test('Admin: detecting a 401 after demo detection re-enables the remote adapter',async()=>{
-  const {api}=adminClient([text(404),json(401,{error:{}}),json(200,{data:null})]);
+  const {api}=adminClient([preview(),json(401,{error:{}}),json(200,{data:null})],{hostname:'localhost'});
   await api.detect();
   const result=await api.detect();
   assert.equal(result.available,true);
@@ -153,7 +158,7 @@ test('Admin: no dashboard branch-creation method; existing restaurant and table 
 
 
 test('Authenticated API requests disable HTTP caching and redirects and carry finite timeout signals',async()=>{
- const {api,calls}=adminClient([json(200,{data:{csrfToken:'first'}}),json(200,{data:{csrfToken:'rotated'}}),json(200,{data:{}}),json(200,{data:null})]);
+ const {api,calls}=adminClient([json(200,{data:{csrfToken:'first'}}),json(200,{data:{csrfToken:'rotated'}}),json(200,{data:{}}),json(200,{data:{loggedOut:true}})]);
  await api.login('sample@example.invalid','fictional');
  await api.adminData();await api.logout();
  for(const {options} of calls){assert.equal(options.cache,'no-store');assert.equal(options.redirect,'error');assert.ok(options.signal instanceof AbortSignal);}
@@ -167,4 +172,12 @@ test('Read-only CSRF errors are not automatically retried; mutations never retry
 test('Public menu API refuses redirects and uses explicit no-store requests',async()=>{
  const {api,calls}=publicClient([json(200,{data:{products:[]}})]);
  await api.load('romano','en');assert.equal(calls[0].options.cache,'no-store');assert.equal(calls[0].options.redirect,'error');
+});
+
+test('Admin: unacknowledged logout fails and protected 401 signals session expiry',async()=>{
+ const invalid=adminClient([json(200,{data:{csrfToken:'test'}}),json(200,{data:null})]);
+ await assert.rejects(invalid.api.logout(),/not acknowledged/);
+ const expired=adminClient([json(401,{error:{code:'UNAUTHENTICATED'}})]);
+ await assert.rejects(expired.api.adminData(),{status:401});
+ assert.deepEqual(expired.events,['romano:admin-session-expired']);
 });
