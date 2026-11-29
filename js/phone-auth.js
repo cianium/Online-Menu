@@ -32,9 +32,10 @@
   return payload.data;
  }
  function errorKey(error){return error?.status===429?'limit':error?.code==='PHONE_AUTH_CODE_INVALID'?'invalid':'error';}
- function labels(){if(!dialog?.open)return;dialog.querySelectorAll('[data-phone-auth-text]').forEach(n=>n.textContent=t(n.dataset.phoneAuthText));const select=dialog.querySelector('select');if(select){select.setAttribute('aria-label',t('language'));select.value=window.ROMANO_I18N.language;}dialog.querySelectorAll('[data-phone-placeholder]').forEach(n=>n.placeholder=t(n.dataset.phonePlaceholder));}
+ function labels(){if(!dialog?.open)return;dialog.querySelectorAll('[data-phone-auth-text]').forEach(n=>n.textContent=t(n.dataset.phoneAuthText));const note=dialog.querySelector('[data-sms-unavailable]');if(note)note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;const select=dialog.querySelector('select');if(select){select.setAttribute('aria-label',t('language'));select.value=window.ROMANO_I18N.language;}dialog.querySelectorAll('[data-phone-placeholder]').forEach(n=>n.placeholder=t(n.dataset.phonePlaceholder));}
  function open(){
-  if(!available||dialog?.open)return false;
+  if(dialog?.open)return false;
+  if(!available){unavailableDialog();return true;}
   opener=document.activeElement;
   dialog=el('dialog','customer-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
   const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img');logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
@@ -94,15 +95,24 @@
   dialog.addEventListener('close',()=>{generation++;clearTimeout(timer);registration=null;challenge=null;removeLogin();window.RamenOverlayHistory.leave('phone-entry');dialog.remove();dialog=null;if(opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});});
   dialog.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>{if(!pending)dialog?.close();},{onBack:()=>pending});render();return true;
  }
+ const unavailableCopy={fa:'ورود با پیامک فعلاً در دسترس نیست. می‌توانید منو را ببینید.',en:'SMS sign-in is currently unavailable. You can still browse the menu.',tr:'SMS ile giriş şu anda kullanılamıyor. Menüyü inceleyebilirsiniz.',ar:'الدخول برسالة نصية غير متاح حاليًا. يمكنك تصفح القائمة.'};
+ function unavailableDialog(){
+  const origin=document.activeElement,view=el('dialog','customer-entry'),panel=el('section','customer-entry-panel'),heading=label('h1','title'),note=el('p','customer-entry-intro');
+  heading.id='phone-unavailable-title';view.setAttribute('aria-labelledby',heading.id);
+  note.dataset.smsUnavailable='';note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;
+  const browse=button('guest','customer-entry-submit',()=>view.close());
+  panel.append(heading,note,browse);view.append(panel);document.body.append(view);
+  dialog=view;view.addEventListener('close',()=>{window.RamenOverlayHistory.leave('phone-entry');view.remove();dialog=null;removeLogin();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus();});
+  view.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>view.close());browse.focus();
+ }
  async function boot(launch=false){
   if(booted||window.RomanoPublicAPI?.standalone||typeof menuDataMode==='undefined'||menuDataMode!=='public')return;
   booted=true;
-  try{available=(await request('/auth/phone/status'))?.enabled===true;if(!available)return;session=await request('/auth/me');document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));if(launch){if(session?.user){removeLogin();if(session.membership)location.assign(adminDestination().href);}else open();}}
-  catch{available=false;}
+  try{available=(await request('/auth/phone/status'))?.enabled===true;session=await request('/auth/me');document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));if(launch){if(session?.user){removeLogin();if(session.membership)location.assign(adminDestination().href);}else open();}}
+  catch{available=false;if(launch&&!dialog?.open)open();}
  }
  let profileLogoutPending=false;
  function renderProfile(host,closePanel){
-  if(!available)return false;
   const panels=window.RomanoCustomerPanels,language=window.ROMANO_I18N.language,w=panels.profileWords(language);
   const current=()=>host.isConnected&&host.closest('dialog')?.open&&menuDataMode==='public';
   const status=el('p','profile-mode');status.setAttribute('role','status');status.textContent=w.loading;host.append(status);

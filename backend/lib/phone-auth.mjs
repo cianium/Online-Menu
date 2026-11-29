@@ -1,5 +1,6 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { httpError } from './http.mjs';
+import {sendMeliOtp} from './sms-settings.mjs';
 import { randomToken, safeEqual, sha256 } from './security.mjs';
 
 export function normalizePhone(raw) {
@@ -26,6 +27,7 @@ export function phoneAuthConfig(env) {
   return {enabled:true,secret,token,url:url.href,allowLegacyPassword:env.PHONE_AUTH_LEGACY_PASSWORD==='true'};
 }
 export async function sendPhoneOtp(config,phone,code,fetcher=fetch) {
+  if(config.provider==='melipayamak')return sendMeliOtp(config,phone,code,fetcher);
   const response=await fetcher(config.url,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.token},body:JSON.stringify({phone,code,purpose:'login',expiresIn:300})});
   if(!response.ok) throw new Error('SMS adapter rejected request');
 }
@@ -34,12 +36,12 @@ const unavailable=()=>httpError(503,'Phone sign-in is not configured.','PHONE_AU
 const badCode=()=>httpError(401,'Code invalid or expired.','PHONE_AUTH_CODE_INVALID');
 const limited=()=>httpError(429,'Too many attempts. Try again later.','PHONE_AUTH_RATE_LIMIT');
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
-export function registerPhoneAuth(api,{config,db,transaction,issueSession,deliver=sendPhoneOtp}) {
-  api.get('/auth/phone/status',async()=>({data:{enabled:config.enabled},error:null}));
-  const enabled=()=>{if(!config.enabled)throw unavailable();};
+export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,transaction,issueSession,deliver=sendPhoneOtp}) {
+  api.get('/auth/phone/status',async()=>({data:{enabled:(await resolveConfig()).enabled},error:null}));
+  const enabled=async()=>{const active=await resolveConfig();if(!active.enabled)throw unavailable();return active;};
   const phoneOf=request=>{const phone=normalizePhone(request.body?.phone);if(!phone)throw invalid();return phone;};
   // Counters are atomic and database-backed; secret hashes avoid storing raw IPs in counters.
-  async function consume(client,key,max,windowSeconds){
+  async function consume(client,config,key,max,windowSeconds){
     const digest=createHmac('sha256',config.secret).update(key).digest('hex');
     const result=await client.query(`insert into phone_auth_limits(key,window_start,hits) values($1,now(),1)
       on conflict(key) do update set window_start=case when phone_auth_limits.window_start <= now()-make_interval(secs=>$2) then now() else phone_auth_limits.window_start end,
@@ -48,23 +50,24 @@ export function registerPhoneAuth(api,{config,db,transaction,issueSession,delive
   }
   const response=(data,request)=>({data,error:null,requestId:request.id});
   api.post('/auth/phone/lookup',{bodyLimit:2048,config:{rateLimit:{max:15,timeWindow:'10 minutes'}}},async(request)=>{
-    enabled();const phone=phoneOf(request);
-    const allowed=await transaction(async client=>consume(client,'lookup-ip:'+request.ip,20,600));
+    const config=await enabled();const phone=phoneOf(request);
+    const allowed=await transaction(async client=>consume(client,config,'lookup-ip:'+request.ip,20,600));
     if(!allowed)throw limited();
     const user=(await db('select id from users where phone=$1',[phone])).rows[0];
     // The requested phone-first UX discloses registration existence, never role or account data.
     return response({needsName:!user},request);
   });
   const begin=staffEnrollment=>async(request)=>{
-    enabled();const phone=phoneOf(request),name=normalizeName(request.body?.name);
+    const config=await enabled();const phone=phoneOf(request),name=normalizeName(request.body?.name);
+    if(config.provider==='melipayamak'&&!/^\+989\d{9}$/.test(phone))throw invalid();
     const invite=request.body?.accessKey;
     if(staffEnrollment ? (typeof invite!=='string'||!tokenPattern.test(invite)||!name) : invite!==undefined)throw invalid();
     const inviteHash=invite?sha256(invite):null;
     const challenge=randomToken(32),digest=sha256(challenge),code=String(randomInt(0,1000000)).padStart(6,'0');
     const result=await transaction(async client=>{
       await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',['phone:'+phone]);
-      const ipAllowed=await consume(client,'send-ip:'+request.ip,15,900);
-      const phoneAllowed=await consume(client,'send-phone:'+phone,5,900);
+      const ipAllowed=await consume(client,config,'send-ip:'+request.ip,15,900);
+      const phoneAllowed=await consume(client,config,'send-phone:'+phone,5,900);
       if(!ipAllowed||!phoneAllowed)return 'rate';
       const recent=(await client.query("select 1 from phone_auth_challenges where phone=$1 and created_at>now()-interval '60 seconds' limit 1",[phone])).rows[0];
       if(recent)return 'rate';
@@ -83,7 +86,7 @@ export function registerPhoneAuth(api,{config,db,transaction,issueSession,delive
     if(result==='rate')throw limited();
     if(result==='name')throw httpError(409,'Registration details required.','PHONE_AUTH_NAME_REQUIRED');
     if(result!=='ok')throw invalid();
-    try{await deliver(config,phone,code);}catch{
+    try{const current=await enabled();if(config.version!==current.version||config.provider!==current.provider)throw unavailable();await deliver(config,phone,code);}catch{
       await db('update phone_auth_challenges set consumed_at=now() where digest=$1',[digest]);
       throw httpError(503,'Could not send verification code.','PHONE_AUTH_SEND_FAILED');
     }
@@ -93,12 +96,12 @@ export function registerPhoneAuth(api,{config,db,transaction,issueSession,delive
   api.post('/auth/phone/start',startOptions(),begin(false));
   api.post('/auth/phone/enroll-admin',startOptions(),begin(true));
   api.post('/auth/phone/verify',{bodyLimit:2048,config:{rateLimit:{max:20,timeWindow:'10 minutes'}}},async(request,reply)=>{
-    enabled();
+    const config=await enabled();
     const challenge=request.body?.challenge,code=request.body?.code;
     if(typeof challenge!=='string'||!tokenPattern.test(challenge)||typeof code!=='string'||!/^\d{6}$/.test(code))throw badCode();
     const digest=sha256(challenge);
     const result=await transaction(async client=>{
-      if(!await consume(client,'verify-ip:'+request.ip,30,900))return {error:'rate'};
+      if(!await consume(client,config,'verify-ip:'+request.ip,30,900))return {error:'rate'};
       const lookup=(await client.query('select phone from phone_auth_challenges where digest=$1',[digest])).rows[0];
       if(!lookup)return {error:'code'};
       await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',['phone:'+lookup.phone]);

@@ -352,7 +352,7 @@ const readyCustomer = async page => {
     assert.equal(await profileDialog.getByRole('heading',{name:'Discounts',exact:true}).count(),1);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current().orders.length),1);
     await customer.unroute(panelPattern);
-    await profileDialog.getByRole('button',{name:'Sign out of sample profile'}).click();
+    await profileDialog.getByRole('button',{name:'Sign out',exact:true}).click();
     await profileDialog.waitFor({state:'hidden'});
     assert.equal(await profileDialog.locator('.r27-profile-identity').count(),0);
     assert.equal(await customer.evaluate(()=>RomanoCustomerEntry.current()),null);
@@ -427,6 +427,9 @@ const readyCustomer = async page => {
       await customer.locator('[data-nav-panel=waiter]').click();
       const guestPanel=customer.locator('#ramen-contact-dialog');
       await customer.waitForFunction(()=>RomanoDemoMembers.requests(localStorage,'T1').waiter==='pending');
+      assert.doesNotMatch(await guestPanel.innerText(),/undefined|null/);
+      assert.ok((await guestPanel.locator('.hp-service-notice').innerText()).trim());
+      assert.match(await guestPanel.locator('.hp-service-detail').innerText(),/Requested|Cancel request/);
       await guestPanel.locator('.ramen-contact-close').click();
       await customer.locator('[data-ramen-nav="contact"]').click();
       await guestPanel.waitFor({state:'visible'});

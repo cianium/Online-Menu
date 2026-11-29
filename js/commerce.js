@@ -15,15 +15,16 @@
   const standalone = window.RomanoPublicAPI.standalone;
   // Keep chat assets outside the initial menu payload. Fixed local paths support subpath hosting.
   const connectAssets = (() => {
-    const base = new URL("../", document.currentScript.src), pending = new Map();
+    const scriptUrl=new URL(document.currentScript.src),base=new URL("../",scriptUrl),pending=new Map();
+    const urlFor=path=>{const url=new URL(path,base);if(scriptUrl.searchParams.has("v"))url.search=scriptUrl.search;return url.href;};
     let rotateGuest = false;
     function asset(path, ready, style = false) {
       if (ready()) return Promise.resolve();
       if (pending.has(path)) return pending.get(path);
       const job = new Promise((resolve, reject) => {
         const node = document.createElement(style ? "link" : "script");
-        if (style) { node.rel = "stylesheet"; node.href = new URL(path, base).href; }
-        else { node.src = new URL(path, base).href; node.async = false; }
+        if (style) { node.rel = "stylesheet"; node.href = urlFor(path); }
+        else { node.src = urlFor(path); node.async = false; }
         const finish = ok => {
           clearTimeout(timer); node.onload = node.onerror = null;
           if (ok && ready()) resolve(); else { node.remove(); reject(Error("CONNECT_ASSET")); }
@@ -35,7 +36,7 @@
       pending.set(path, job); return job;
     }
     const loadLive = () => asset("js/connect-live.js", () => Boolean(window.RomanoConnectLive));
-    const loadPanelStyle=()=>asset("css/connect.css",()=>[...document.styleSheets].some(sheet=>sheet.href===new URL("css/connect.css",base).href),true);
+    const loadPanelStyle=()=>asset("css/connect.css",()=>[...document.styleSheets].some(sheet=>sheet.href===urlFor("css/connect.css")),true);
     const loadPanels = () => Promise.all([loadPanelStyle(),asset("js/customer-panels.js", () => Boolean(window.RomanoCustomerPanels))]);
     async function loadEngine() {
       await asset("js/connect-core.js", () => Boolean(window.RomanoConnectCore));
@@ -44,7 +45,7 @@
     }
     async function loadChat() {
       await Promise.all([loadEngine(), loadLive(), asset("css/connect.css", () =>
-        [...document.styleSheets].some(sheet => sheet.href === new URL("css/connect.css", base).href), true)]);
+        [...document.styleSheets].some(sheet => sheet.href === urlFor("css/connect.css")), true)]);
       await asset("js/connect-customer.js", () => Boolean(window.RomanoCustomerChat));
     }
     function forgetGuest() {
@@ -53,7 +54,7 @@
       rotateGuest = true;
       try { sessionStorage.removeItem("romano_connect_guest_v1"); } catch {}
     }
-    const loadCart=()=>Promise.all([asset("js/cart-checkout.js",()=>!!window.RamenCartCheckout),asset("css/cart-checkout.css",()=>[...document.styleSheets].some(s=>s.href===new URL("css/cart-checkout.css",base).href),true)]);
+    const loadCart=()=>Promise.all([asset("js/cart-checkout.js",()=>!!window.RamenCartCheckout),asset("css/cart-checkout.css",()=>[...document.styleSheets].some(s=>s.href===urlFor("css/cart-checkout.css")),true)]);
     return Object.freeze({loadEngine,loadLive,loadChat,loadPanels,forgetGuest,loadCart});
   })();
   window.RomanoConnectAssets = connectAssets;
@@ -165,7 +166,6 @@
       if (active) item.setAttribute('aria-current', 'location');
       else item.removeAttribute('aria-current');
     });
-    // Keep native fragment navigation, including browser Back/Forward and reduced-motion CSS.
     links.forEach(link => link.addEventListener('click', () => activate(link)));
     let scheduled = false;
     const sync = () => {
@@ -186,16 +186,16 @@
   }
 
   const contactWords = {
-    fa:{title:"ارتباط با رستوران",close:"بستن",phone:"تماس تلفنی",missing:"اطلاعات ارتباطی ثبت نشده است.",nav:"ناوبری سریع",demo:"حالت آزمایشی؛ فقط اطلاعات نمونه نمایش داده می‌شود."},
-    en:{title:"Contact the restaurant",close:"Close",phone:"Call",missing:"No contact information is configured.",nav:"Quick navigation",demo:"Demo mode; sample information only."},
-    tr:{title:"Restoranla iletişim",close:"Kapat",phone:"Ara",missing:"İletişim bilgileri henüz eklenmedi.",nav:"Hızlı gezinme",demo:"Demo modu; yalnızca örnek bilgiler."},
-    ar:{title:"التواصل مع المطعم",close:"إغلاق",phone:"اتصال",missing:"لم تُضف معلومات التواصل.",nav:"التنقل السريع",demo:"وضع تجريبي؛ بيانات نموذجية فقط."}
+    fa:{title:"ارتباط با رستوران",close:"بستن",phone:"تماس تلفنی",missing:"اطلاعات ارتباطی ثبت نشده است.",nav:"ناوبری سریع"},
+    en:{title:"Contact the restaurant",close:"Close",phone:"Call",missing:"No contact information is configured.",nav:"Quick navigation"},
+    tr:{title:"Restoranla iletişim",close:"Kapat",phone:"Ara",missing:"İletişim bilgileri henüz eklenmedi.",nav:"Hızlı gezinme"},
+    ar:{title:"التواصل مع المطعم",close:"إغلاق",phone:"اتصال",missing:"لم تُضف معلومات التواصل.",nav:"التنقل السريع"}
   };
   const panelWords = {
-    fa:{loadError:"بارگذاری این بخش انجام نشد. دوباره تلاش کنید.",profile:"پروفایل",guest:"شما به عنوان مهمان در حال مرور منو هستید. حساب کاربری فعال نیست.",chat:"چت",feedback:"ثبت امتیاز و رضایت",draft:"امتیاز آزمایشی فقط در این مرورگر؛ برای رستوران ارسال نمی‌شود.",unavailable:"ثبت نظر واقعی هنوز فعال نیست.",save:"ذخیره امتیاز محلی",saved:"امتیاز فقط در این مرورگر ذخیره شد.",storageError:"ذخیره محلی ممکن نیست.",rating:"امتیاز",comment:"نظر اختیاری (حداکثر ۵۰۰ نویسه؛ بدون اطلاعات شخصی)",less:"کاهش تعداد",more:"افزایش تعداد",methods:"روش پرداخت"},
-    en:{loadError:"This section could not load. Please try again.",profile:"Profile",guest:"You are browsing as a guest. Customer accounts are not enabled.",chat:"Chat",feedback:"Rating & feedback",draft:"Demo rating stays in this browser and is not sent to the restaurant.",unavailable:"Online review submission is not enabled.",save:"Save local rating",saved:"Rating saved in this browser only.",storageError:"Local storage is unavailable.",rating:"Rating",comment:"Optional feedback (500 characters; no personal information)",less:"Decrease quantity",more:"Increase quantity",methods:"Payment method"},
-    tr:{loadError:"Bu bölüm yüklenemedi. Tekrar deneyin.",profile:"Profil",guest:"Misafir olarak menüye göz atıyorsunuz. Müşteri hesabı etkin değil.",chat:"Sohbet",feedback:"Puan ve geri bildirim",draft:"Deneme puanı yalnızca bu tarayıcıda kalır; restorana gönderilmez.",unavailable:"Çevrimiçi yorum gönderimi etkin değil.",save:"Yerel puanı kaydet",saved:"Puan yalnızca bu tarayıcıya kaydedildi.",storageError:"Yerel depolama kullanılamıyor.",rating:"Puan",comment:"İsteğe bağlı yorum (500 karakter; kişisel bilgi yazmayın)",less:"Miktarı azalt",more:"Miktarı artır",methods:"Ödeme yöntemi"},
-    ar:{loadError:"تعذر تحميل هذا القسم. حاول مجدداً.",profile:"الملف الشخصي",guest:"تتصفح القائمة كضيف. حسابات العملاء غير مفعلة.",chat:"محادثة",feedback:"التقييم والملاحظات",draft:"التقييم التجريبي يبقى في هذا المتصفح ولا يرسل للمطعم.",unavailable:"إرسال التقييمات عبر الإنترنت غير مفعل.",save:"حفظ التقييم المحلي",saved:"حُفظ التقييم في هذا المتصفح فقط.",storageError:"التخزين المحلي غير متاح.",rating:"التقييم",comment:"تعليق اختياري (500 حرف؛ دون معلومات شخصية)",less:"تقليل الكمية",more:"زيادة الكمية",methods:"طريقة الدفع"}
+    fa:{loadError:"بارگذاری این بخش انجام نشد. دوباره تلاش کنید.",profile:"پروفایل",guest:"شما به عنوان مهمان در حال مرور منو هستید. حساب کاربری فعال نیست.",chat:"چت",feedback:"ثبت امتیاز و رضایت",draft:"نظر فقط در این مرورگر ذخیره می‌شود.",unavailable:"ثبت نظر فعلاً در دسترس نیست.",save:"ثبت امتیاز",saved:"امتیاز فقط در این مرورگر ذخیره شد.",storageError:"ذخیره محلی ممکن نیست.",rating:"امتیاز",comment:"نظر اختیاری (حداکثر ۵۰۰ نویسه؛ بدون اطلاعات شخصی)",less:"کاهش تعداد",more:"افزایش تعداد",methods:"روش پرداخت"},
+    en:{loadError:"This section could not load. Please try again.",profile:"Profile",guest:"You are browsing as a guest. Customer accounts are not enabled.",chat:"Chat",feedback:"Rating & feedback",draft:"Rating stays in this browser.",unavailable:"Reviews are currently unavailable.",save:"Save rating",saved:"Rating saved in this browser only.",storageError:"Local storage is unavailable.",rating:"Rating",comment:"Optional feedback (500 characters; no personal information)",less:"Decrease quantity",more:"Increase quantity",methods:"Payment method"},
+    tr:{loadError:"Bu bölüm yüklenemedi. Tekrar deneyin.",profile:"Profil",guest:"Misafir olarak menüye göz atıyorsunuz. Müşteri hesabı etkin değil.",chat:"Sohbet",feedback:"Puan ve geri bildirim",draft:"Puan bu tarayıcıda kalır.",unavailable:"Yorumlar şu anda kullanılamıyor.",save:"Puanı kaydet",saved:"Puan yalnızca bu tarayıcıya kaydedildi.",storageError:"Yerel depolama kullanılamıyor.",rating:"Puan",comment:"İsteğe bağlı yorum (500 karakter; kişisel bilgi yazmayın)",less:"Miktarı azalt",more:"Miktarı artır",methods:"Ödeme yöntemi"},
+    ar:{loadError:"تعذر تحميل هذا القسم. حاول مجدداً.",profile:"الملف الشخصي",guest:"تتصفح القائمة كضيف. حسابات العملاء غير مفعلة.",chat:"محادثة",feedback:"التقييم والملاحظات",draft:"يُحفظ التقييم في هذا المتصفح فقط.",unavailable:"التقييمات غير متاحة حاليًا.",save:"حفظ التقييم",saved:"حُفظ التقييم في هذا المتصفح فقط.",storageError:"التخزين المحلي غير متاح.",rating:"التقييم",comment:"تعليق اختياري (500 حرف؛ دون معلومات شخصية)",less:"تقليل الكمية",more:"زيادة الكمية",methods:"طريقة الدفع"}
   };
   const panelText = () => panelWords[lang()] || panelWords.fa;
   // All new customer-facing copy is localized; no demo action reaches restaurant staff.
@@ -210,7 +210,7 @@
   let orderNotes = "";
   const zeroItems=new Set();
   let couponCode="",appliedCoupon="";
-  const extra={"fa":["تخفیف نمونه","کد تخفیف","اعمال","کد نامعتبر یا بدون تخفیف","امتیاز نمونه","","پذیرفته شد","انجام شد","","","","حذف تخفیف"],"en":["Sample discount","Promo code","Apply","Invalid code or no discount","Sample points","","Accepted","Completed","","","","Remove discount"],"tr":["Örnek indirim","İndirim kodu","Uygula","Geçersiz kod veya indirim yok","Örnek puan","","Kabul edildi","Tamamlandı","","","","İndirimi kaldır"],"ar":["خصم تجريبي","رمز الخصم","تطبيق","رمز غير صالح أو لا يوجد خصم","نقاط تجريبية","","تم القبول","مكتمل","","","","إزالة الخصم"]};
+  const extra={"fa":["تخفیف","کد تخفیف","اعمال","کد نامعتبر یا بدون تخفیف","امتیاز وفاداری","","پذیرفته شد","انجام شد","","","","حذف تخفیف"],"en":["Discount","Promo code","Apply","Invalid code or no discount","Loyalty points","","Accepted","Completed","","","","Remove discount"],"tr":["İndirim","İndirim kodu","Uygula","Geçersiz kod veya indirim yok","Sadakat puanı","","Kabul edildi","Tamamlandı","","","","İndirimi kaldır"],"ar":["خصم","رمز الخصم","تطبيق","رمز غير صالح أو لا يوجد خصم","نقاط الولاء","","تم القبول","مكتمل","","","","إزالة الخصم"]};
   const x=i=>(extra[lang()]||extra.fa)[i];
   const bundleText=()=>({fa:"پیشنهاد ترکیبی",en:"Bundle offer",tr:"Kombinasyon teklifi",ar:"عرض المجموعة"}[lang()]||"Bundle offer");
   const subtotalText=()=>({fa:"جمع محصولات",en:"Subtotal",tr:"Ara toplam",ar:"المجموع الفرعي"}[lang()]||"Subtotal");
@@ -248,7 +248,6 @@
     const host=document.querySelector("#hp-suggestions");if(!host)return;
     const selected=visibleCartEntries();
     const groups=new Set(selected.map(([id])=>product(id)?.category));
-    // Category diversity is a suggestion heuristic, not a personalized or AI recommendation.
     const candidates=[];
     if(selected.length && typeof menuProducts!=="undefined" && Array.isArray(menuProducts)){
       const suggestedGroups=new Set(groups);
@@ -322,7 +321,6 @@
     dialog.setAttribute('aria-labelledby','ramen-contact-title');
     document.body.append(dialog);
     // Preserve the native contact anchor as a fallback on browsers without dialog support.
-    // The enhanced trigger acts as a button, with both Enter and Space activation.
     trigger.setAttribute('role','button');
     trigger.setAttribute('aria-haspopup','dialog');
     trigger.setAttribute('aria-expanded','false');
@@ -569,7 +567,7 @@
     const item = product(id);
     if (!item || !(item.price > 0) || submitting || !Number.isSafeInteger(quantity) || quantity < 1) return false;
     const previous = Number(cart[id] || 0);
-    if (quantity > 99 - previous) { showAddFeedback(item, false); return false; }
+    if (quantity > 99 - previous) { if(document.querySelector("#commerce-drawer.is-open"))announce((feedbackWords[lang()]||feedbackWords.fa)[1]);else showAddFeedback(item,false);return false; }
     demoReceipt=null;
     zeroItems.delete(id);
     cart[id] = previous + quantity;
@@ -702,8 +700,8 @@
   function renderStatus() {
     const host = document.querySelector("#commerce-order-status");
     if (!host) return;
-    host.hidden = !activeOrder;
-    if (!activeOrder) return;
+    host.hidden = !activeOrder || menuDataMode !== "public";
+    if (host.hidden) {host.replaceChildren();return;}
     const canRetryPayment = activeOrder.paymentStatus === "failed" && activeOrder.paymentMethod === "online";
     host.innerHTML = `<small>${safe(t("order"))} #${safe(activeOrder.orderNumber)}</small><strong>${safe(t(activeOrder.status) || activeOrder.status)}</strong><span>${safe(orderMoney(activeOrder))}</span>${canRetryPayment ? `<button type="button" class="commerce-payment-retry" data-commerce-payment-retry>${safe(t("retry"))}</button>` : ""}`;
     host.querySelector("[data-commerce-payment-retry]")?.addEventListener("click", () => startPayment(activeOrder.id));
@@ -729,8 +727,7 @@
         const restoreDetailsFocus = document.activeElement === details;
         details.before(actions);
         actions.append(details, button);
-        // Moving a focused node between parents can reset focus in Chromium.
-        if (restoreDetailsFocus && !details.closest("[inert]")) details.focus({preventScroll:true});
+            if (restoreDetailsFocus && !details.closest("[inert]")) details.focus({preventScroll:true});
       } else {
         body?.append(button);
       }
@@ -782,13 +779,14 @@
     const params = new URLSearchParams(location.search);
     const qrToken = params.get("qr");
     if (!qrToken || window.RomanoCustomerEntry?.isDemoQr() || standalone) return;
+    stopPolling();activeOrder=tableSession=null;remove(orderKey());remove(`online_menu_table_vq3:${tenant()}`);render();
     if(window.RomanoConnectLive)window.RomanoConnectLive.clearBinding();
     else try{sessionStorage.removeItem("romano_connect_binding_v1");}catch{}
     const liveAssets=connectAssets.loadLive().catch(()=>null);
     document.dispatchEvent(new CustomEvent("romano:connect-session-changed"));
     try {
       const response = await fetch("/api/v1/orders/session", {
-        method: "POST", credentials: "include", headers: { "content-type": "application/json", accept: "application/json" },
+        method: "POST", credentials: "include", cache:"no-store", redirect:"error", headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ qrToken }), signal: AbortSignal.timeout(10000),
       });
       const body = await response.json().catch(() => null);
@@ -877,7 +875,7 @@
       const fingerprint = JSON.stringify({ sessionId:tableSession.sessionId, ...draft });
       const payload = { ...draft, idempotencyKey:persistentIdempotency(orderRequestKey(), "order", fingerprint) };
       const response = await fetch("/api/v1/orders/submit", {
-        method: "POST", credentials: "include", headers: { "content-type": "application/json", accept: "application/json" },
+        method: "POST", credentials: "include", cache:"no-store", redirect:"error", headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify(payload), signal: AbortSignal.timeout(15000),
       });
       const body = await response.json().catch(() => null);
@@ -912,7 +910,7 @@
     const storageKey = paymentRequestKey(orderId);
     try {
       const response = await fetch("/api/v1/payments/start", {
-        method: "POST", credentials: "include", headers: { "content-type": "application/json", accept: "application/json" },
+        method: "POST", credentials: "include", cache:"no-store", redirect:"error", headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ orderId, provider:"zarinpal", idempotencyKey:persistentIdempotency(storageKey, "payment", orderId) }), signal: AbortSignal.timeout(15000),
       });
       const body = await response.json().catch(() => null);
@@ -931,9 +929,10 @@
     if (!id || polling || document.hidden) return;
     polling = true;
     try {
-      const response = await fetch(`/api/v1/orders/${encodeURIComponent(id)}`, { credentials: "include", headers: { accept: "application/json" }, signal:AbortSignal.timeout(7000) });
+      const response = await fetch(`/api/v1/orders/${encodeURIComponent(id)}`, { credentials: "include", cache:"no-store", redirect:"error", headers: { accept: "application/json" }, signal:AbortSignal.timeout(7000) });
       const body = await response.json().catch(() => null);
       if (activeOrder?.id!==id) return;
+      if ([401,403,404].includes(response.status)){activeOrder=null;remove(orderKey());stopPolling();render();return;}
       if (response.ok && body?.data?.id===id) { activeOrder = body.data; save(orderKey(), activeOrder); render(); }
       if (["completed", "rejected", "cancelled"].includes(activeOrder.status)) stopPolling();
     } catch { /* Keep the last known status while offline. */ }
@@ -953,7 +952,7 @@
     const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if(returnedOrderId && uuid.test(returnedOrderId) && activeOrder?.id===returnedOrderId){
       try{
-        const response=await fetch(`/api/v1/orders/${encodeURIComponent(returnedOrderId)}`,{credentials:"include",cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout(8000)});
+        const response=await fetch(`/api/v1/orders/${encodeURIComponent(returnedOrderId)}`,{credentials:"include",cache:"no-store",redirect:"error",headers:{accept:"application/json"},signal:AbortSignal.timeout(8000)});
         if(response.ok && (response.headers.get("content-type")||"").includes("application/json")){
           const body=await response.json();
           const verified=body?.data;
@@ -979,7 +978,6 @@
       openQrSession(); paymentReturn();
       if (activeOrder?.id && !["completed", "rejected", "cancelled"].includes(activeOrder.status)) startPolling();
     }
-    // Enhance cards at render time, before focus restoration.
     document.addEventListener("visibilitychange", () => { if (!document.hidden && pollTimer) pollOrder(); });
     document.addEventListener("romano:catalog-rendered", enhanceProducts);
     document.addEventListener("romano:product-opened", enhanceProducts);

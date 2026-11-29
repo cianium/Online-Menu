@@ -44,7 +44,9 @@ test('Bottom navigation has the requested physical DOM order and contact remains
  const panels=read('js/customer-panels.js');
  assert.match(js,/panels\.render\(\{panel,content,element,demo,mode,/);
  assert.match(js,/\["demo","public","offline"\]\.includes\(menuDataMode\)/);
- assert.match(panels,/if\(demo&&panel!==/);
+ assert.match(panels,/demo\?labels\.draft:labels\.unavailable/);
+ assert.match(panels,/serviceCopy/);
+ assert.doesNotMatch(panels,/words\.demo/);
  assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/--ui-touch:44px/);
 });
 

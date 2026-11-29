@@ -4,18 +4,25 @@
   function render(deps) {
     const {panel,content,element,demo,mode,labels,words,chat,profileId,lang,h,x,panelText,guestContext,contextLabel,config,tenant,renderHeroRating,close,openPanel,origin,dialog,isDemo,restaurantDialUrl}=deps;
     const requestKinds=["waiter","bill","water","napkin"];
+    const serviceCopy={
+      fa:{quick:"خدمات میز",bill:"صورتحساب",water:"آب",napkin:"دستمال",local:"درخواست فقط در این مرورگر ثبت می‌شود.",selectTable:"QR میز را اسکن کنید.",unconnected:"درخواست گارسون در دسترس نیست.",request:"ثبت شد",cancel:"لغو درخواست"},
+      en:{quick:"Table services",bill:"Bill",water:"Water",napkin:"Napkins",local:"Requests stay in this browser.",selectTable:"Scan your table QR.",unconnected:"Waiter requests are unavailable.",request:"Requested",cancel:"Cancel request"},
+      tr:{quick:"Masa hizmetleri",bill:"Hesap",water:"Su",napkin:"Peçete",local:"İstekler bu tarayıcıda kalır.",selectTable:"Masa QR kodunu tarayın.",unconnected:"Garson çağırma kullanılamıyor.",request:"İstek kaydedildi",cancel:"İsteği iptal et"},
+      ar:{quick:"خدمات الطاولة",bill:"الفاتورة",water:"ماء",napkin:"مناديل",local:"تُحفظ الطلبات في هذا المتصفح فقط.",selectTable:"امسح رمز الطاولة.",unconnected:"استدعاء النادل غير متاح.",request:"تم الحفظ",cancel:"إلغاء الطلب"}
+    };
+    const serviceText=key=>(serviceCopy[lang()]||serviceCopy.fa)[key]||h(key);
     const panelActive=()=>dialog.open&&content.isConnected;
   function guestServices(content, element, demo, kinds=requestKinds, compact=false) {
     const section=element("section",null,"hp-services");
     section.classList.toggle("connect-service-compact",compact);
-    if(!compact){section.append(element("h3",h("quick")));if(contextLabel())section.append(element("p",contextLabel(),"hp-context"));}
+    if(!compact){section.append(element("h3",serviceText("quick")));if(contextLabel())section.append(element("p",contextLabel(),"hp-context"));}
     const context=guestContext();
     const enabled=demo && Boolean(context.code) && Boolean(navigator.locks?.request);
     const model=window.RomanoDemoMembers;
     const key= model.requestPrefix+context.code;
-    const status=element("p",enabled?h("local"):demo&&!context.code?(compact?chat.words(lang()).tableRequired:h("selectTable")+" "+h("local")):demo?panelText().storageError:h("unconnected"),"hp-service-notice");
+    const status=element("p",enabled?serviceText("local"):demo&&!context.code?(compact?chat.words(lang()).tableRequired:serviceText("selectTable")+" "+serviceText("local")):demo?panelText().storageError:serviceText("unconnected"),"hp-service-notice");
     const grid=element("div",null,"hp-service-grid");
-    if(compact){grid.tabIndex=0;grid.setAttribute("role","group");grid.setAttribute("aria-label",h("quick"));}
+    if(compact){grid.tabIndex=0;grid.setAttribute("role","group");grid.setAttribute("aria-label",serviceText("quick"));}
     const live=element("p",null,"hp-service-live");live.setAttribute("role","status");
     function readRequests() {
       try{return enabled?model.requestDetails(localStorage,context.code):{};}catch{live.textContent=panelText().storageError;return null;}
@@ -25,7 +32,7 @@
       const button=element("button",null,compact?"hp-service-action connect-chip":"hp-service-action");button.type="button";button.disabled=!enabled;
       const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("class","hp-service-icon");icon.setAttribute("aria-hidden","true");icon.setAttribute("focusable","false");
       const stroke=document.createElementNS("http://www.w3.org/2000/svg","path");stroke.setAttribute("d",icons[kind]);icon.append(stroke);
-      const label=element("strong",h(kind));const detail=element("span",null,"hp-service-detail");
+      const label=element("strong",serviceText(kind));const detail=element("span",null,"hp-service-detail");
       button.append(icon,label,detail);
       let displayed=null,inFlight=false;
       function refresh() {
@@ -34,8 +41,8 @@
         const active=state==="pending"||state==="accepted";
         button.disabled=!enabled||!values||inFlight||state==="accepted";
         button.setAttribute("aria-pressed",String(active));
-        button.setAttribute("aria-label",h(kind)+(state==="pending"?" — "+h("cancel"):state==="accepted"?" — "+x(6):state==="completed"?" — "+x(7):""));
-        detail.textContent=state==="pending"?h("request")+" · "+h("cancel"):state==="accepted"?x(6):state==="completed"?x(7):"";
+        button.setAttribute("aria-label",serviceText(kind)+(state==="pending"?" — "+serviceText("cancel"):state==="accepted"?" — "+x(6):state==="completed"?" — "+x(7):""));
+        detail.textContent=state==="pending"?serviceText("request")+" · "+serviceText("cancel"):state==="accepted"?x(6):state==="completed"?x(7):"";
       }
       button.addEventListener("click",async()=>{
         if(!panelActive()||!section.isConnected||!isDemo()||guestContext().code!==context.code||!enabled||inFlight||button.disabled)return;
@@ -46,7 +53,7 @@
             if(!panelActive()||!section.isConnected||!isDemo()||guestContext().code!==context.code)throw Error("HP_TABLE");
             return model.setRequest(localStorage,context.code,kind,next,before,expectedId);
           });
-          live.textContent=h(kind)+" — "+h(next?"request":"cancel")+(compact?"":" · "+h("local"));
+          live.textContent=serviceText(kind)+" — "+serviceText(next?"request":"cancel")+(compact?"":" · "+serviceText("local"));
         }catch{live.textContent=panelText().storageError;}
         finally{inFlight=false;section.dispatchEvent(new Event("hp-request-updated"));}
       });
@@ -66,7 +73,6 @@
         chat.render(content,{language:lang(),mode,branchId,tableCode:guestContext().code,profileId:profileId(),context:contextLabel(),brand:document.querySelector('[data-restaurant-brand]')?.textContent.trim(),onServices:host=>{if(demo)guestServices(host,element,demo,["waiter"],true);},phoneUrl:restaurantDialUrl()});
       }else{
       if(panel==='waiter')guestServices(content,element,demo,['waiter']);
-      if(demo&&panel!=='profile'&&panel!=='waiter')content.append(element('p',words.demo,'ramen-contact-note'));
       if(panel==='profile' && !window.RomanoCustomerEntry?.renderProfile(content,close))content.append(element('p',labels.guest,'ramen-contact-note'));
       if(panel==='feedback') {
         content.append(element('p',demo?labels.draft:labels.unavailable,'ramen-contact-note'));
@@ -89,7 +95,7 @@
       }
       }
   }
-  const profileCopy={"fa":{"phone":"شماره تلفن","joined":"عضویت از","orders":"سفارش‌ها","points":"امتیاز وفاداری","payments":"پرداخت‌ها","discounts":"تخفیف‌ها","noPay":"پرداخت واقعی انجام نشده است.","offer":"کد تخفیف نمونه","noOffer":"تخفیف فعالی ندارید.","used":"تخفیف‌های استفاده‌شده","show":"نمایش شماره","hide":"پنهان‌کردن شماره","demo":"حساب آزمایشی · اطلاعات محلی","history":"تاریخچه سفارش‌ها","empty":"هنوز سفارشی ثبت نکرده‌اید.","detail":"جزئیات سفارش","total":"مبلغ سفارش","sample":"سفارش آزمایشی","bundle":"فقط برای ترکیب محصولات تعیین‌شده","unavailable":"اطلاعات تخفیف در دسترس نیست.","note":"توضیحات","offline":"تاریخچه آنلاین سفارش و پرداخت هنوز متصل نیست.","loading":"در حال بررسی حساب…","retry":"تلاش مجدد","logoutError":"خروج انجام نشد. دوباره تلاش کنید."},"en":{"phone":"Phone number","joined":"Member since","orders":"Orders","points":"Loyalty points","payments":"Payments","discounts":"Discounts","noPay":"No real payments were made.","offer":"Sample discount code","noOffer":"No active discounts.","used":"Used discounts","show":"Show number","hide":"Hide number","demo":"Demo account · local data","history":"Order history","empty":"You have no orders yet.","detail":"Order details","total":"Order total","sample":"Sample order","bundle":"Only for the specified product bundle","unavailable":"Discount information is unavailable.","note":"Notes","offline":"Online order and payment history is not connected yet.","loading":"Checking account…","retry":"Retry","logoutError":"Could not sign out. Try again."},"tr":{"phone":"Telefon numarası","joined":"Üyelik tarihi","orders":"Siparişler","points":"Sadakat puanı","payments":"Ödemeler","discounts":"İndirimler","noPay":"Gerçek ödeme yapılmadı.","offer":"Örnek indirim kodu","noOffer":"Etkin indirim yok.","used":"Kullanılan indirimler","show":"Numarayı göster","hide":"Numarayı gizle","demo":"Demo hesap · yerel veriler","history":"Sipariş geçmişi","empty":"Henüz siparişiniz yok.","detail":"Sipariş ayrıntıları","total":"Sipariş toplamı","sample":"Örnek sipariş","bundle":"Yalnızca belirtilen ürün paketi için","unavailable":"İndirim bilgileri kullanılamıyor.","note":"Notlar","offline":"Çevrimiçi sipariş ve ödeme geçmişi henüz bağlı değil.","loading":"Hesap kontrol ediliyor…","retry":"Tekrar dene","logoutError":"Çıkış yapılamadı. Tekrar deneyin."},"ar":{"phone":"رقم الهاتف","joined":"عضو منذ","orders":"الطلبات","points":"نقاط الولاء","payments":"المدفوعات","discounts":"الخصومات","noPay":"لم تُجرَ مدفوعات حقيقية.","offer":"رمز خصم تجريبي","noOffer":"لا توجد خصومات فعالة.","used":"الخصومات المستخدمة","show":"إظهار الرقم","hide":"إخفاء الرقم","demo":"حساب تجريبي · بيانات محلية","history":"سجل الطلبات","empty":"لا توجد طلبات بعد.","detail":"تفاصيل الطلب","total":"إجمالي الطلب","sample":"طلب تجريبي","bundle":"لمجموعة المنتجات المحددة فقط","unavailable":"معلومات الخصم غير متاحة.","note":"ملاحظات","offline":"سجل الطلبات والمدفوعات عبر الإنترنت غير متصل بعد.","loading":"جارٍ التحقق من الحساب…","retry":"إعادة المحاولة","logoutError":"تعذر تسجيل الخروج. حاول مجددًا."}};
+  const profileCopy={"fa":{"phone":"شماره تلفن","joined":"عضویت از","orders":"سفارش‌ها","points":"امتیاز وفاداری","payments":"پرداخت‌ها","discounts":"تخفیف‌ها","noPay":"پرداخت واقعی انجام نشده است.","offer":"کد تخفیف","noOffer":"تخفیف فعالی ندارید.","used":"تخفیف‌های استفاده‌شده","show":"نمایش شماره","hide":"پنهان‌کردن شماره","demo":"اطلاعات ذخیره‌شده در این مرورگر","history":"تاریخچه سفارش‌ها","empty":"هنوز سفارشی ثبت نکرده‌اید.","detail":"جزئیات سفارش","total":"مبلغ سفارش","sample":"سفارش ذخیره‌شده","bundle":"فقط برای ترکیب محصولات تعیین‌شده","unavailable":"اطلاعات تخفیف در دسترس نیست.","note":"توضیحات","offline":"تاریخچه سفارش‌ها فعلاً در دسترس نیست.","loading":"در حال بررسی حساب…","retry":"تلاش مجدد","logoutError":"خروج انجام نشد. دوباره تلاش کنید."},"en":{"phone":"Phone number","joined":"Member since","orders":"Orders","points":"Loyalty points","payments":"Payments","discounts":"Discounts","noPay":"No real payments were made.","offer":"Discount code","noOffer":"No active discounts.","used":"Used discounts","show":"Show number","hide":"Hide number","demo":"Stored in this browser","history":"Order history","empty":"You have no orders yet.","detail":"Order details","total":"Order total","sample":"Saved order","bundle":"Only for the specified product bundle","unavailable":"Discount information is unavailable.","note":"Notes","offline":"Order history is currently unavailable.","loading":"Checking account…","retry":"Retry","logoutError":"Could not sign out. Try again."},"tr":{"phone":"Telefon numarası","joined":"Üyelik tarihi","orders":"Siparişler","points":"Sadakat puanı","payments":"Ödemeler","discounts":"İndirimler","noPay":"Gerçek ödeme yapılmadı.","offer":"İndirim kodu","noOffer":"Etkin indirim yok.","used":"Kullanılan indirimler","show":"Numarayı göster","hide":"Numarayı gizle","demo":"Bu tarayıcıda kayıtlı","history":"Sipariş geçmişi","empty":"Henüz siparişiniz yok.","detail":"Sipariş ayrıntıları","total":"Sipariş toplamı","sample":"Kayıtlı sipariş","bundle":"Yalnızca belirtilen ürün paketi için","unavailable":"İndirim bilgileri kullanılamıyor.","note":"Notlar","offline":"Sipariş geçmişi şu anda kullanılamıyor.","loading":"Hesap kontrol ediliyor…","retry":"Tekrar dene","logoutError":"Çıkış yapılamadı. Tekrar deneyin."},"ar":{"phone":"رقم الهاتف","joined":"عضو منذ","orders":"الطلبات","points":"نقاط الولاء","payments":"المدفوعات","discounts":"الخصومات","noPay":"لم تُجرَ مدفوعات حقيقية.","offer":"رمز الخصم","noOffer":"لا توجد خصومات فعالة.","used":"الخصومات المستخدمة","show":"إظهار الرقم","hide":"إخفاء الرقم","demo":"محفوظ في هذا المتصفح","history":"سجل الطلبات","empty":"لا توجد طلبات بعد.","detail":"تفاصيل الطلب","total":"إجمالي الطلب","sample":"طلب محفوظ","bundle":"لمجموعة المنتجات المحددة فقط","unavailable":"معلومات الخصم غير متاحة.","note":"ملاحظات","offline":"سجل الطلبات غير متاح حاليًا.","loading":"جارٍ التحقق من الحساب…","retry":"إعادة المحاولة","logoutError":"تعذر تسجيل الخروج. حاول مجددًا."}};
   const profileWords=locale=>profileCopy[locale]||profileCopy.fa;
   function profileNode(tag,value,cls){const n=document.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;return n;}
   function renderIdentity(host,member,locale){
