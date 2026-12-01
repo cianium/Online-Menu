@@ -1,0 +1,53 @@
+# Isolated VPS candidate. This is NOT the development docker-compose.yml.
+name: ramen-menu
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ramen
+      POSTGRES_USER: ramen
+      POSTGRES_PASSWORD: ${RAMEN_DB_PASSWORD:?Set a unique hex password}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ramen -d ramen"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build:
+      context: .
+      dockerfile: ops/Dockerfile.vps
+    image: ramen-menu-vps:local
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgres://ramen:${RAMEN_DB_PASSWORD:?Set a unique hex password}@db:5432/ramen
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "1"
+      UPLOAD_DIR: /app/uploads
+      AUTO_TRANSLATE: "false"
+      PHONE_AUTH_ENABLED: "false"
+      PHONE_AUTH_SECRET: ${PHONE_AUTH_SECRET:?Set a unique OTP secret}
+      PHONE_AUTH_SMS_CONFIG_KEY: ${PHONE_AUTH_SMS_CONFIG_KEY:?Set a separate encryption key}
+    ports:
+      - "127.0.0.1:${RAMEN_LOCAL_PORT:-3103}:3000"
+    volumes:
+      - uploads:/app/uploads
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/v1/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+volumes:
+  db_data:
+  uploads:
