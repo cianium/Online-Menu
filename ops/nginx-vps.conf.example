@@ -1,0 +1,26 @@
+# Candidate: confirm domain, port, certificates and CDN configuration before enabling.
+server {
+    listen 80;
+    server_name menu.shayra.ir;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name menu.shayra.ir;
+    ssl_certificate /etc/letsencrypt/live/menu.shayra.ir/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/menu.shayra.ir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 4m;
+    location / {
+        proxy_pass http://127.0.0.1:3103;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        # Overwrite untrusted client headers. Configure trusted CDN real IP ranges separately.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+    }
+}
