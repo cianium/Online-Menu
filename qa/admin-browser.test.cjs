@@ -36,6 +36,11 @@ async function check(name, action) { await action(); results.push(name); console
     }
     await page.locator('#admin-gate-email').fill('demo-admin');
     await page.locator('#admin-gate-password').fill('wrong-password');
+    const reveal=page.locator('#admin-gate-show-password');
+    await reveal.check();
+    assert.equal(await page.locator('#admin-gate-password').getAttribute('type'),'text');
+    await reveal.uncheck();
+    assert.equal(await page.locator('#admin-gate-password').getAttribute('type'),'password');
     await page.locator('#admin-gate-submit').click();
     assert.equal(await page.locator('#admin-gate-error').isVisible(),true);
     assert.equal(await page.locator('.admin-app').evaluate(n=>n.inert),true);

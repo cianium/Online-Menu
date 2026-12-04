@@ -39,7 +39,7 @@
   opener=document.activeElement;
   dialog=el('dialog','customer-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
   const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img');logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
-  logo.alt='';const wordmark=el('span');wordmark.className='ramen-auth-wordmark';wordmark.dir='ltr';wordmark.translate=false;wordmark.textContent='RAMEN';brand.append(logo,wordmark);top.append(brand);
+  logo.alt='RAMEN';const wordmark=el('span');wordmark.className='ramen-auth-wordmark';wordmark.dir='ltr';wordmark.translate=false;wordmark.setAttribute('aria-hidden','true');wordmark.textContent='RAMEN';brand.append(logo,wordmark);top.append(brand);
   const select=el('select');select.setAttribute('aria-label',t('language'));
   for(const [value,text] of Object.entries({fa:'فارسی',en:'English',tr:'Türkçe',ar:'العربية'})){const option=el('option');option.value=value;option.textContent=text;select.append(option);}
   select.value=window.ROMANO_I18N.language;select.addEventListener('change',()=>window.ROMANO_I18N.setLanguage(select.value,false));top.append(select);
@@ -102,8 +102,8 @@
   note.dataset.smsUnavailable='';note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;
   const browse=button('guest','customer-entry-submit',()=>view.close());
   const top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img'),wordmark=el('span','ramen-auth-wordmark');
-  logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
-  wordmark.dir='ltr';wordmark.translate=false;wordmark.textContent='RAMEN';brand.append(logo,wordmark);top.append(brand);
+  logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='RAMEN';logo.width=48;logo.height=48;
+  wordmark.dir='ltr';wordmark.translate=false;wordmark.setAttribute('aria-hidden','true');wordmark.textContent='RAMEN';brand.append(logo,wordmark);top.append(brand);
   const select=el('select');select.setAttribute('aria-label',t('language'));
   for(const [value,text] of Object.entries({fa:'فارسی',en:'English',tr:'Türkçe',ar:'العربية'})){const option=el('option');option.value=value;option.textContent=text;select.append(option);}
   select.value=window.ROMANO_I18N.language;select.addEventListener('change',()=>window.ROMANO_I18N.setLanguage(select.value,false));top.append(select);

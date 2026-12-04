@@ -45,6 +45,10 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     await page.goto(new URL(admin?'admin/':'?login=1',base).href);
     const form=page.locator('#phone-auth-entry');
     await form.waitFor({state:'visible'});
+    assert.equal(await form.locator('.customer-entry-brand img[alt="RAMEN"]').count(),1);
+    assert.equal(await form.locator('.ramen-auth-wordmark').innerText(),'RAMEN');
+    await page.setViewportSize({width:320,height:844});
+    assert.ok(await form.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     assert.equal(new URL(page.url()).pathname,'/');
     const phone=form.locator('input[name=phone]');
     assert.equal(await phone.count(),1);
