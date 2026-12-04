@@ -298,6 +298,7 @@
       "تأیید عملیات": ["Confirmation", "İşlem onayı", "تأكيد العملية"],
       "ایمیل": ["Email","E-posta","البريد الإلكتروني"],
       "رمز عبور": ["Password","Şifre","كلمة المرور"],
+      "نمایش رمز عبور": ["Show password","Şifreyi göster","إظهار كلمة المرور"],
       "ورود به پنل": ["Sign in","Panele giriş yap","الدخول إلى اللوحة"],
       "در حال ورود…": ["Signing in…","Giriş yapılıyor…","جارٍ تسجيل الدخول…"],
       "ایمیل یا رمز عبور نادرست است.": ["Email or password is incorrect.","E-posta veya şifre hatalı.","البريد الإلكتروني أو كلمة المرور غير صحيحة."],

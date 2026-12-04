@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="admin-stage12.css">
     <link rel="stylesheet" href="../css/interaction-system.css">
     <link rel="stylesheet" href="connect-inbox.css">
+    <link rel="stylesheet" href="../css/auth-barber-port.css">
 
     <noscript><link rel="stylesheet" href="../css/no-script.css"></noscript>
 </head>
@@ -1366,6 +1367,7 @@
         aria-labelledby="admin-gate-title"
     >
 
+        <label class="admin-gate-field" for="admin-gate-language"><span>زبان</span><select id="admin-gate-language"><option value="fa">فارسی</option><option value="en">English</option><option value="tr">Türkçe</option><option value="ar">العربية</option></select></label>
         <div class="admin-gate-brand">
 
             <div class="admin-gate-logo-shell">
@@ -1377,7 +1379,7 @@
             </div>
 
             <div class="admin-gate-wordmark">
-                <span class="admin-gate-brand-name">رامن</span>
+                <span class="admin-gate-brand-name" translate="no" dir="ltr">RAMEN</span>
                 <span class="admin-gate-brand-label">پنل مدیریت</span>
             </div>
 
@@ -1409,11 +1411,12 @@
                     <input id="admin-gate-password" name="password" type="password" autocomplete="current-password" dir="ltr" required minlength="8" maxlength="128">
                 </label>
 
+                <label class="ramen-auth-consent"><input type="checkbox" id="admin-gate-show-password"><span>نمایش رمز عبور</span></label>
                 <button class="admin-gate-submit" id="admin-gate-submit" type="submit">ورود به پنل</button>
 
             </form>
 
-            <label class="admin-gate-field" for="admin-gate-language"><span>زبان</span><select id="admin-gate-language"><option value="fa">فارسی</option><option value="en">English</option><option value="tr">Türkçe</option><option value="ar">العربية</option></select></label>
+            
             <p id="admin-demo-credentials" hidden>ورود آزمایشی؛ امنیت واقعی نیست. <bdi dir="ltr">demo-admin / Demo-Only-2026</bdi></p>
             <div class="admin-gate-secure-line" id="admin-gate-server-auth" aria-hidden="true">
                 <span class="admin-gate-secure-dot"></span>

@@ -1,0 +1,65 @@
+/* RAMEN auth-only adaptation of Barber-Shop main 5ab3fec72e1d175ebdafa00c3a08b2d8e1cc560d.
+   Native DOM, RAMEN artwork, existing API and four locales retained. */
+:is(.customer-entry[open],.admin-gate.is-open){
+ --auth-accent:#d6ae70;--auth-accent-light:#f0d49d;--auth-ink:#21190f;
+ isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+ overflow-x:hidden;overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));
+ background:#10110f;color:#fff;color-scheme:dark;
+}
+:is(.customer-entry[open],.admin-gate.is-open)::before{
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background:linear-gradient(95deg,rgba(7,8,10,.55),rgba(7,8,10,.25)),url('../assets/images/hero/hero.jpg') center/cover no-repeat,#202321;
+ transform:scale(1.08);filter:saturate(.78) blur(5px);
+}
+:is(.customer-entry[open],.admin-gate.is-open)::after{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(180deg,rgba(8,9,10,.20),rgba(8,9,10,.52)),radial-gradient(ellipse at 50% 45%,rgba(28,27,23,.04),rgba(0,0,0,.48));
+}
+.customer-entry:not([open]){display:none}
+.customer-entry .customer-entry-panel{width:100%;max-width:440px;min-width:0;box-sizing:border-box;flex:none;margin:auto;padding:clamp(14px,4vw,30px);text-align:center;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.customer-entry .customer-entry-top{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:16px}
+.customer-entry .customer-entry-top select{order:-1;align-self:flex-end;width:auto;max-width:100%;min-height:44px;background:#242725;border:1px solid #83847e;border-radius:12px;color:#fff}
+.customer-entry .customer-entry-brand{display:flex;flex-direction:column;align-items:center;gap:5px;margin:0 auto}
+.customer-entry .customer-entry-brand img{width:56px;height:56px;border:0;border-radius:0;box-shadow:none;object-fit:contain}
+.customer-entry .ramen-auth-wordmark,.admin-gate.is-open .admin-gate-brand-name{font-family:Georgia,'Times New Roman',serif;color:#fff;font-size:clamp(22px,5vw,29px);line-height:1.15;letter-spacing:-.5px}
+.customer-entry .customer-entry-panel h1{font-size:clamp(22px,5vw,28px);font-weight:800;line-height:1.55;margin:0;color:#fff}
+.customer-entry .customer-entry-panel .customer-entry-intro{color:#d5d4ce;font-size:14px;line-height:1.85;margin:6px auto 18px}
+.customer-entry .customer-entry-panel form{display:flex;flex-direction:column;gap:14px;min-width:0;border:0;background:none;padding:0}
+.customer-entry .customer-entry-panel label{text-align:start;font-size:14px;font-weight:600;line-height:1.7;color:rgba(255,255,255,.93);gap:6px}
+.customer-entry .customer-entry-panel input{width:100%;box-sizing:border-box;min-width:0;min-height:52px;padding:0 12px;border:1.2px solid rgba(255,255,255,.55);border-radius:14px;background:rgba(37,39,38,.30);color:white;box-shadow:none;font-size:16px;line-height:1.5;text-align:start}
+.customer-entry .customer-entry-panel input[dir="ltr"]{text-align:left}
+.customer-entry .customer-entry-panel input[autocomplete="one-time-code"]{text-align:center;letter-spacing:.22em;font-variant-numeric:tabular-nums}
+.customer-entry .customer-entry-panel input::placeholder{color:#a5a6a0;font-size:14px}
+.customer-entry .customer-entry-panel input:focus{border-color:var(--auth-accent-light);background:rgba(20,20,20,.4)}
+.customer-entry .customer-entry-panel input[aria-invalid="true"]{border-color:#e78390}
+.customer-entry .customer-entry-panel .customer-entry-phone{color:#b7f0d3;font-size:13px;margin:0 auto 12px}
+.customer-entry .customer-entry-panel .customer-entry-submit,.admin-gate.is-open .admin-gate-submit{width:100%;box-sizing:border-box;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 14px;font:inherit;font-size:15px;line-height:1.5;font-weight:700;border-radius:14px;margin:0;border:1px solid var(--auth-accent-light);background:linear-gradient(115deg,var(--auth-accent-light),var(--auth-accent));color:var(--auth-ink);box-shadow:0 10px 26px rgba(0,0,0,.17)}
+.customer-entry .customer-entry-panel .customer-entry-guest{min-height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;border:1px solid rgba(255,255,255,.46);border-radius:15px;background:rgba(255,255,255,.06);color:#f6f5f1;font:inherit;font-size:13px;font-weight:600;padding:10px;line-height:1.5;text-decoration:none}
+.customer-entry .customer-entry-panel>.customer-entry-guest{min-height:44px;border:0;background:transparent;margin-top:15px}
+.customer-entry .customer-entry-panel .customer-entry-error:not(:empty),.admin-gate.is-open .admin-gate-error:not([hidden]){background:#3a1c20;border:1px solid #e78390;color:#ffd9df;border-radius:15px;padding:13px;font-size:14px;line-height:1.8;text-align:start;overflow-wrap:anywhere}
+.admin-gate.is-open .admin-gate-panel{box-sizing:border-box;flex:none;width:100%;max-width:430px;min-width:0;margin:auto;padding:clamp(16px,4vw,25px);display:flex;flex-direction:column;gap:10px;border:1px solid rgba(255,255,255,.18);border-radius:22px;background:#191b1a;color:#f8f6f1;box-shadow:0 12px 32px #0005;text-align:center;backdrop-filter:none;-webkit-backdrop-filter:none}
+.admin-gate.is-open .admin-gate-panel>.admin-gate-field{align-self:flex-end;width:auto;max-width:100%;margin:0}
+.admin-gate.is-open .admin-gate-panel>.admin-gate-field select{width:auto;min-height:44px}
+.admin-gate.is-open .admin-gate-brand{display:flex;flex-direction:column;align-items:center;gap:5px;margin:0 auto}
+.admin-gate.is-open .admin-gate-logo-shell{width:56px;height:56px;flex-basis:auto;background:transparent;border:0;box-shadow:none}
+.admin-gate.is-open .admin-gate-logo{width:56px;height:56px;object-fit:contain}
+.admin-gate.is-open .admin-gate-wordmark{display:flex;flex-direction:column;align-items:center;gap:5px}
+.admin-gate.is-open .admin-gate-brand-label{font-size:13px;color:#d5d4ce;letter-spacing:normal}
+.admin-gate.is-open .admin-gate-heading{margin:0;text-align:center}
+.admin-gate.is-open .admin-gate-heading h1{font-family:inherit;font-size:clamp(21px,5vw,26px);font-weight:800;line-height:1.55;margin:0}
+.admin-gate.is-open .admin-gate-heading p{color:#d5d4ce;font-size:14px;line-height:1.85;margin:6px 0}
+.admin-gate.is-open .admin-gate-auth{margin:0;min-width:0}
+.admin-gate.is-open .admin-gate-form{display:flex;flex-direction:column;gap:10px;min-width:0;text-align:start}
+.admin-gate.is-open .admin-gate-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;line-height:1.5;text-align:start;color:#f8f6f1}
+.admin-gate.is-open .admin-gate-field :is(input,select){box-sizing:border-box;width:100%;min-width:0;min-height:48px;border:1px solid #83847e;border-radius:12px;background:#111311;color:#fff;font-size:16px;line-height:1.5;padding:0 12px;box-shadow:none}
+.admin-gate.is-open .admin-gate-submit{box-shadow:none;border-radius:12px}
+.admin-gate.is-open .ramen-auth-consent{display:flex;align-items:center;gap:10px;min-height:34px;text-align:start;font-size:13px;line-height:1.8;color:#d5d4ce;cursor:pointer}
+.admin-gate.is-open .ramen-auth-consent input{appearance:auto;flex:none;width:22px;height:22px;accent-color:var(--auth-accent)}
+.admin-gate.is-open :is(.admin-gate-ambient,.admin-gate-grain){display:none}
+:is(.customer-entry[open],.admin-gate.is-open) :is(button,input,select,a):focus-visible{outline:2px solid var(--auth-accent-light);outline-offset:2px}
+:is(.customer-entry[open],.admin-gate.is-open) :is(button,input,select):disabled{opacity:.62;cursor:not-allowed}
+:is(.customer-entry[open],.admin-gate.is-open) button{touch-action:manipulation}
+@media(max-width:380px){.customer-entry .customer-entry-panel{padding:22px 18px}.admin-gate.is-open .admin-gate-panel{padding:18px 14px;border-radius:18px}}
+@media(max-height:700px){:is(.customer-entry[open],.admin-gate.is-open){justify-content:flex-start}.customer-entry .customer-entry-panel,.admin-gate.is-open .admin-gate-panel{margin-block:0}}
+@media(prefers-reduced-motion:reduce){:is(.customer-entry[open],.admin-gate.is-open) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-transparency:reduce){:is(.customer-entry[open],.admin-gate.is-open)::after{background:rgba(8,9,10,.72)}}
