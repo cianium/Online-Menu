@@ -150,3 +150,12 @@
   color:#ffd9df;
   text-align:start;
 }
+
+/* Administrator enrollment and authenticator setup; no menu/dashboard styling. */
+#admin-auth-entry .customer-entry-panel {width:min(100%,460px)}
+#admin-auth-entry .ramen-auth-hint {margin:-8px 0 0;text-align:start;font-size:12px;color:#d5d4ce}
+#admin-auth-entry .ramen-auth-secret {display:grid;gap:12px;padding:14px;border:1px solid #ffffff35;border-radius:12px;background:#111311}
+#admin-auth-entry .ramen-auth-secret code {display:block;color:var(--auth-light);font-size:clamp(12px,3vw,16px);letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
+#admin-auth-entry .ramen-auth-control input {width:100%;min-width:0}
+#admin-auth-entry .customer-entry-error {margin:8px 0 0}
+#admin-auth-entry [aria-busy=true] {opacity:.85}
