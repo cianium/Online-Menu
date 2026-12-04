@@ -80,6 +80,11 @@ function open(status,{staffPhoneEnabled=false}={}){
  }
  async function submitForm(event){
    event.preventDefault();if(busy)return;error='';notice='';
+   // Read the submitted controls as well as input events: password managers
+   // and browser autofill do not consistently emit an input event.
+   for(const [name,value] of new FormData(event.currentTarget)){
+     if(Object.hasOwn(state,name)&&typeof value==='string')state[name]=name==='identifier'||(name==='code'&&!useRecovery)?digits(value):value;
+   }
    if(phase==='login'){showPassword=false;phase='factor';state.code='';render();return;}
    if(phase==='setup'&&state.password!==state.passwordConfirm){error='mismatch';render();return;}
    busy=true;render();
