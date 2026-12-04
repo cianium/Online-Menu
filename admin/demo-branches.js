@@ -22,8 +22,10 @@
   }catch{clearQr();output.textContent=t('ساخت QR انجام نشد.');}
  }
  function render(){
-  panel.hidden=!ready();if(panel.hidden){clearQr();return;}
-  document.getElementById('branch-management').classList.add('has-sample-tables');
+  const available=ready();
+  panel.hidden=!available;
+  document.getElementById('branch-management').classList.toggle('has-sample-tables',available);
+  if(!available){clearQr();return;}
   try{const tables=model.read()[0].tables,previous=select.value;
    select.replaceChildren(...tables.map(row=>new Option(row.name+' · '+row.code,row.code)));
    if(tables.some(row=>row.code===previous))select.value=previous;
@@ -49,4 +51,6 @@
  document.addEventListener('romano:language-changed',render);
  document.addEventListener('romano:admin-page-changed',e=>{if(e.detail?.page==='settings')render();});
  window.addEventListener('storage',e=>{if(e.key===model.registry||e.key===null)render();});
+ new MutationObserver(render).observe(document.querySelector('.admin-app'),{attributes:true,attributeFilter:['inert']});
+ render();
 })();

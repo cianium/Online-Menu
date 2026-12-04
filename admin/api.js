@@ -81,6 +81,7 @@
     smsSettings: () => request('/admin/sms-settings'),
     saveSmsSettings: value => request('/admin/sms-settings',{method:'PUT',body:JSON.stringify(value)}),
     checkSmsSettings: version => request('/admin/sms-settings/check',{method:'POST',body:JSON.stringify({version})}),
+    testSmsTemplate: version => request('/admin/sms-settings/test-template',{method:'POST',body:JSON.stringify({version})}),
     setSmsEnabled: (enabled,version) => request('/admin/sms-settings/status',{method:'PUT',body:JSON.stringify({enabled,version})}),
     saveSnapshot: snapshot => request("/admin/snapshot", { method: "PUT", body: JSON.stringify(snapshot) }),
     orders: () => request("/admin/orders"),

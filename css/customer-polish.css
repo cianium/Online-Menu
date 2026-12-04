@@ -593,7 +593,7 @@ html[dir] .hero-overlay {background:linear-gradient(180deg,#080705b0 0%,#0807059
 #site-header :is(#romano-language-toggle,#menu-search-toggle,.ramen-header-cart,#menu-toggle,#menu-filter-toggle):focus-visible{outline:2px solid #ebc98e;outline-offset:-2px}
 html[dir] .hero-section{grid-template-rows:minmax(min-content,1fr) auto;align-items:start;align-content:stretch}
 html[dir] .hero-content{grid-row:1;padding-block-end:14px}
-html[dir] .hero-section>.hero-button{grid-row:2;align-self:end;justify-self:center;margin:12px 0 clamp(14px,3vh,26px);min-height:44px;min-inline-size:min(176px,calc(100% - 36px));padding:9px 24px;border-radius:12px;font-size:14px;font-weight:700;box-shadow:0 5px 22px #08070580}
+html[dir] .hero-section>.hero-button{grid-row:2;align-self:end;justify-self:center;margin:12px 0 calc(clamp(14px,3vh,26px) + 90px);min-height:44px;min-inline-size:min(176px,calc(100% - 36px));padding:9px 24px;border-radius:12px;font-size:14px;font-weight:700;box-shadow:0 5px 22px #08070580}
 .hero-section .hero-scroll-indicator{display:none}
 .hero-rating{display:flex;align-items:center;justify-content:center;max-width:100%;min-height:44px;margin:4px 0 0;padding:4px 0;border:0;background:transparent;box-shadow:none;color:#e8d4b3;font:inherit;cursor:pointer}
 .hero-rating[hidden]{display:none}

@@ -8,7 +8,7 @@
 
     <meta
         name="viewport"
-        content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+        content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     >
 
     <meta
@@ -486,11 +486,11 @@
                 </div>
                 <div class="orders-summary" id="orders-summary" role="status"></div>
                 <div class="orders-filters" role="group" aria-label="فیلتر وضعیت سفارش" data-admin-i18n-aria-label="فیلتر وضعیت سفارش">
-                    <button class="is-active" type="button" data-order-filter="active">فعال</button>
-                    <button type="button" data-order-filter="submitted">جدید</button>
-                    <button type="button" data-order-filter="preparing">آشپزخانه</button>
-                    <button type="button" data-order-filter="ready">آماده</button>
-                    <button type="button" data-order-filter="all">همه</button>
+                    <button class="is-active" type="button" data-order-filter="active" aria-pressed="true">فعال</button>
+                    <button type="button" data-order-filter="submitted" aria-pressed="false">جدید</button>
+                    <button type="button" data-order-filter="preparing" aria-pressed="false">آشپزخانه</button>
+                    <button type="button" data-order-filter="ready" aria-pressed="false">آماده</button>
+                    <button type="button" data-order-filter="all" aria-pressed="false">همه</button>
                 </div>
                 <section class="panel" id="hp-admin-requests" hidden></section>
                 <div class="orders-board" id="orders-board" aria-live="polite"></div>
@@ -651,10 +651,10 @@
 
             <section class="admin-page" id="page-loyalty" aria-labelledby="loyalty-title">
                 <div class="page-heading page-heading-row"><div><span class="page-eyebrow">باشگاه مشتریان</span><h1 id="loyalty-title">قوانین و کمپین‌ها</h1><p>پیش‌نویس قوانین تخفیف و پیامک را مدیریت کنید.</p></div><button type="button" class="primary-button" id="loyalty-add">+ قانون جدید</button></div>
-                <p class="panel loyalty-notice">این بخش فقط پیش‌نویس محلی است؛ ارسال پیامک، اعمال تخفیف و اطلاعات اعضای واقعی به سرویس سرور نیاز دارد.</p>
+                <p class="panel loyalty-notice" id="loyalty-local-notice">این بخش فقط پیش‌نویس محلی است؛ ارسال پیامک، اعمال تخفیف و اطلاعات اعضای واقعی به سرویس سرور نیاز دارد.</p>
                 <section class="panel" id="demo-members-panel" hidden aria-labelledby="demo-members-title"><h2 id="demo-members-title">اعضای آزمایشی باشگاه مشتریان</h2><p>فقط اطلاعات ساختگی همین مرورگر؛ عضویت و سفارش واقعی نیست.</p><p><a class="secondary-button" id="demo-customer-entry-link" href="../?qr=demo" target="_blank" rel="noopener noreferrer">باز کردن ورود آزمایشی مشتری</a></p><div id="demo-members-list"></div></section>
-                <section class="panel loyalty-sms-readiness" aria-labelledby="loyalty-sms-title"><h2 id="loyalty-sms-title">تنظیمات پیامکی</h2><p>سرویس ارسال متصل نیست. فقط متن و قوانین را آماده کنید.</p><p>ارسال واقعی نیازمند رضایت دریافت پیامک، لغو عضویت و نگهداری کلید سرویس در سرور است.</p></section>
-                <p class="panel" id="loyalty-connected" hidden>مدیریت قوانین در حالت متصل هنوز فعال نیست.</p>
+                <section class="panel loyalty-sms-readiness" aria-labelledby="loyalty-sms-title"><h2 id="loyalty-sms-title">تنظیمات پیامکی</h2><p>Body ID ورود برای پیامک تأیید شماره است. ارسال کمپین به الگوی جداگانه و اتصال اختصاصی باشگاه نیاز دارد.</p><p>ارسال واقعی نیازمند رضایت دریافت پیامک، لغو عضویت و نگهداری کلید سرویس در سرور است.</p></section>
+                <p class="panel" id="loyalty-connected" hidden>مدیریت اعضا و ارسال کمپین در نسخهٔ متصل در دسترس نیست.</p>
                 <form class="settings-form" id="loyalty-form" hidden>
                     <h2>ویرایش قانون</h2><div class="form-grid">
                     <label class="form-field full"><span>نام قانون</span><input name="name" required maxlength="100"></label>
@@ -812,8 +812,6 @@
 
                 </form>
 
-                <section class="gateway-settings" id="sms-settings" hidden aria-labelledby="sms-settings-title"></section>
-                <section class="panel" id="hp-admin-settings" hidden></section>
                 <section class="gateway-settings" id="demo-tables" hidden aria-labelledby="sample-tables-title">
                     <h2 id="sample-tables-title">میزها و سفارش QR</h2>
                     <p data-admin-i18n="برای هر میز کد و نام تعیین کنید و QR اختصاصی آن را بسازید.">برای هر میز کد و نام تعیین کنید و QR اختصاصی آن را بسازید.</p>
@@ -835,12 +833,12 @@
                         <h2 id="branch-management-title" data-admin-i18n="میزها و سفارش QR">میزها و سفارش QR</h2>
                         <p data-admin-i18n="میزها و سفارش‌گیری برای رستوران از قبل پیکربندی‌شده مدیریت می‌شوند.">میزها و سفارش‌گیری برای رستوران از قبل پیکربندی‌شده مدیریت می‌شوند.</p>
                     </div>
-                    <div class="gateway-settings-form">
-                        <select id="ops-branch" hidden aria-hidden="true" tabindex="-1" disabled></select>
+                    <select id="ops-branch" hidden aria-hidden="true" tabindex="-1" disabled></select>
+                    <div class="gateway-settings-form" id="ops-ordering-form" hidden>
                         <label class="gateway-check"><input id="ops-qr-enabled" type="checkbox" disabled><span data-admin-i18n="فعال‌سازی سفارش QR">فعال‌سازی سفارش QR</span></label>
                         <button class="secondary-button" id="ops-save-branch" type="button" disabled data-admin-i18n="ذخیره وضعیت سفارش‌گیری">ذخیره وضعیت سفارش‌گیری</button>
                     </div>
-                    <form id="create-table-form" class="gateway-settings-form">
+                    <form id="create-table-form" class="gateway-settings-form" hidden>
                         <label><span data-admin-i18n="کد میز (لاتین)">کد میز (لاتین)</span><input name="tableCode" required maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" dir="ltr"></label>
                         <label><span data-admin-i18n="نام میز">نام میز</span><input name="tableName" required maxlength="80"></label>
                         <button class="primary-button" type="submit" disabled data-admin-i18n="افزودن میز">افزودن میز</button>
@@ -849,6 +847,8 @@
                     <p id="ops-message" role="status" aria-live="polite"></p>
                 </section>
 
+                <section class="gateway-settings" id="sms-settings" hidden aria-labelledby="sms-settings-title"></section>
+                <section class="panel" id="hp-admin-settings" hidden></section>
                 <section class="gateway-settings" aria-labelledby="gateway-settings-title">
                     <div>
                         <span class="page-eyebrow">تسویه مستقیم</span>

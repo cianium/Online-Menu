@@ -1,4 +1,4 @@
-import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
+import {createCipheriv,createDecipheriv,randomBytes,randomInt} from 'node:crypto';
 import {httpError} from './http.mjs';
 const endpoint='https://rest.payamak-panel.com/api/SendSMS/';
 const rejected=()=>httpError(502,'SMS provider did not accept the request.','SMS_PROVIDER_REJECTED');
@@ -48,9 +48,10 @@ export async function sendMeliOtp(config,phone,code,fetcher=fetch){
  const value=await providerRequest('BaseServiceNumber',{username:config.username,password:config.password,to:'0'+phone.slice(3),text:code,bodyId:String(config.bodyId)},fetcher);
  if(!/^\d{4,24}$/.test(value)||BigInt(value)<1000n)throw rejected();
 }
-const dto=(row,available)=>({available,configured:Boolean(row),enabled:row?.enabled===true,username:row?.username||'',bodyId:row?.body_id||null,version:row?.version||0,checked:!!row?.checked_at});
-export function managedSms({env,db,transaction,legacy,adminRoute,audit,ok}){
+const dto=(row,available)=>({available,configured:Boolean(row),enabled:row?.enabled===true,username:row?.username||'',bodyId:row?.body_id||null,version:row?.version||0,checked:!!row?.checked_at,templateChecked:!!row?.template_checked_at});
+export function managedSms({env,db,transaction,legacy,adminRoute,audit,ok,fetcher=fetch}){
  const key=smsKey(env),supported=Boolean(key)&&!legacy.enabled;
+ const iranianMobile=/^\+989\d{9}$/;
  async function single(query){const r=await query('select id from restaurants limit 2');return r.rows.length===1?r.rows[0].id:null;}
  async function rowFor(query,id,lock=false){return (await query('select * from restaurant_sms_settings where restaurant_id=$1'+(lock?' for update':''),[id])).rows[0]||null;}
  const credentials=row=>({username:row.username,password:openPassword(key,row.restaurant_id,row.password_ciphertext),bodyId:row.body_id});
@@ -71,7 +72,7 @@ export function managedSms({env,db,transaction,legacy,adminRoute,audit,ok}){
    if(input.version!==(old?.version||0))throw conflict();
    if(!input.password&&(!old||old.username!==input.username))throw invalid();
    const sealed=input.password?sealPassword(key,id,input.password):old.password_ciphertext;
-   const next=(await q("insert into restaurant_sms_settings(restaurant_id,username,password_ciphertext,body_id) values($1,$2,$3,$4) on conflict(restaurant_id) do update set username=excluded.username,password_ciphertext=excluded.password_ciphertext,body_id=excluded.body_id,enabled=false,checked_at=null,version=restaurant_sms_settings.version+1,updated_at=now() returning *",[id,input.username,sealed,input.bodyId])).rows[0];
+   const next=(await q("insert into restaurant_sms_settings(restaurant_id,username,password_ciphertext,body_id) values($1,$2,$3,$4) on conflict(restaurant_id) do update set username=excluded.username,password_ciphertext=excluded.password_ciphertext,body_id=excluded.body_id,enabled=false,checked_at=null,template_checked_at=null,version=restaurant_sms_settings.version+1,updated_at=now() returning *",[id,input.username,sealed,input.bodyId])).rows[0];
    await q('update phone_auth_challenges set consumed_at=now() where consumed_at is null');return next;
   });
   await audit(membership,session.user_id,'sms.settings.saved','restaurant',id);
@@ -80,12 +81,26 @@ export function managedSms({env,db,transaction,legacy,adminRoute,audit,ok}){
  adminRoute('post','/sms-settings/check','owner',async({request,reply,membership,session})=>{
   await requireAvailable(membership);const id=membership.restaurant_id,row=await rowFor(db,id);
   if(!row||row.version!==request.body?.version)throw conflict();
-  await checkCredit(credentials(row));
+  await checkCredit(credentials(row),fetcher);
   const result=(await db('update restaurant_sms_settings set checked_at=now(),version=version+1 where restaurant_id=$1 and version=$2 returning *',[id,row.version])).rows[0];
   if(!result)throw conflict();
   await audit(membership,session.user_id,'sms.credentials.checked','restaurant',id);
   return reply.send(ok(dto(result,true),request.id));
  },{bodyLimit:1024,config:{rateLimit:{max:4,timeWindow:'1 minute'}}});
+ adminRoute('post','/sms-settings/test-template','owner',async({request,reply,membership,session})=>{
+  await requireAvailable(membership);
+  const id=membership.restaurant_id,row=await rowFor(db,id);
+  if(!row||row.version!==request.body?.version||!row.checked_at)throw conflict();
+  const phone=iranianMobile.test(session.phone||'')?session.phone:env.PHONE_AUTH_SMS_TEST_PHONE;
+  if(!iranianMobile.test(phone||''))throw httpError(422,'Set an Iranian owner mobile or a server-configured SMS test mobile.','SMS_TEST_PHONE_REQUIRED');
+  // The verification route never sees this sample code. Test sends cannot set a destination.
+  const sample=String(randomInt(0,1000000)).padStart(6,'0');
+  await sendMeliOtp(credentials(row),phone,sample,fetcher);
+  const result=(await db('update restaurant_sms_settings set template_checked_at=now(),version=version+1 where restaurant_id=$1 and version=$2 returning *',[id,row.version])).rows[0];
+  if(!result)throw conflict();
+  await audit(membership,session.user_id,'sms.template.checked','restaurant',id);
+  return reply.send(ok(dto(result,true),request.id));
+ },{bodyLimit:1024,config:{rateLimit:{max:2,timeWindow:'10 minutes'}}});
  adminRoute('put','/sms-settings/status','owner',async({request,reply,membership,session})=>{
   await requireAvailable(membership);const {enabled,version}=request.body||{},id=membership.restaurant_id;
   if(typeof enabled!=='boolean'||!Number.isSafeInteger(version))throw invalid();
@@ -95,7 +110,7 @@ export function managedSms({env,db,transaction,legacy,adminRoute,audit,ok}){
    if(await single(q)!==id)throw conflict();
    const old=await rowFor(q,id,true);
    if(!old||old.version!==version)throw conflict();
-   if(enabled&&!old.checked_at)throw httpError(409,'Check the credentials before enabling SMS.','SMS_CHECK_REQUIRED');
+   if(enabled&&(!old.checked_at||!old.template_checked_at))throw httpError(409,'Check the credentials and template before enabling SMS.','SMS_CHECK_REQUIRED');
    if(enabled)credentials(old);
    const updated=(await q('update restaurant_sms_settings set enabled=$2,version=version+1,updated_at=now() where restaurant_id=$1 returning *',[id,enabled])).rows[0];
    await q('update phone_auth_challenges set consumed_at=now() where consumed_at is null');return updated;

@@ -358,7 +358,7 @@ const start=function startInbox(root,copy,model){
     async command(_actor,id,command){try{const value=root.RomanoConnectLive.snapshot(await root.RomanoAPI.connectCommand(id,command));if(!value.conversation||value.conversation.id!==id)throw Error("CONNECT_INVALID_RESPONSE");return value;}catch(e){throw liveError(e);}}
   };
   const transport=a=>a.mode==="live"?liveTransport:engine;
-  let actor=null,rows=[],seen=Object.create(null),selection=null,query="",filter="all",draft="",pending=null,detail=null,ui=null,generation=0,refreshing=false,busy=false,replyLang=null;
+  let actor=null,rows=[],seen=Object.create(null),selection=null,query="",filter="all",draft="",pending=null,detail=null,ui=null,generation=0,refreshing=false,busy=false,replyLang=null,focusSelection=null;
   function seenKey(a){return "romano_connect_seen_v1:"+a.branchId;}
   function loadSeen(a){
     const out=Object.create(null);if(a.mode==="live")return out;
@@ -376,7 +376,7 @@ const start=function startInbox(root,copy,model){
     badge.setAttribute("aria-label",w().unread+": "+format(total));
   }
   function clear(){
-    generation++;actor=null;liveReady=false;liveNext=0;liveDelay=5000;rows=[];seen=Object.create(null);selection=null;detail=null;draft="";pending=null;replyLang=null;query="";filter="all";ui=null;
+    generation++;focusSelection=null;actor=null;liveReady=false;liveNext=0;liveDelay=5000;rows=[];seen=Object.create(null);selection=null;detail=null;draft="";pending=null;replyLang=null;query="";filter="all";ui=null;
     host.replaceChildren(el("h1",w().title));host.firstChild.id="connect-inbox-title";updateBadge();
   }
   function syncIdentity(){
@@ -431,10 +431,36 @@ const start=function startInbox(root,copy,model){
     if(focused)nodes.find(n=>n.dataset.conversationId===focused)?.focus({preventScroll:true});
     updateBadge();
   }
+  function focusConversationControl(control){
+    if(!control)return;
+    control.focus({preventScroll:true});
+    if(root.matchMedia("(max-width: 850px)").matches)control.scrollIntoView({block:"nearest",behavior:"instant"});
+  }
+  function returnToConversations(){
+    if(busy)return;
+    const previous=selection;
+    selection=null;focusSelection=null;detail=null;draft="";pending=null;replyLang=null;generation++;ui.renderedVersion=null;
+    renderList();renderDetail(true);
+    const row=[...ui.list.querySelectorAll("[data-conversation-id]")].find(node=>node.dataset.conversationId===previous);
+    focusConversationControl(row||ui.list.querySelector("button")||ui.search);
+  }
+  function conversationBack(label){
+    const back=button(label,"secondary-button connect-inbox-back",returnToConversations);
+    back.disabled=busy;
+    return back;
+  }
   function renderDetail(force=false){
     if(!ui)return;const t=w(),pane=ui.detailPane;
     ui.grid.classList.toggle("has-selection",Boolean(selection));
-    if(!detail){pane.replaceChildren(el("p",selection?t.loading:t.select,"connect-inbox-empty"));return;}
+    if(!detail){
+      const loading=el("p",selection?t.loading:t.select,"connect-inbox-empty");
+      if(selection){
+        const header=el("div",null,"connect-inbox-detail-head");
+        header.append(conversationBack(t.back));
+        pane.replaceChildren(header,loading);
+      }else pane.replaceChildren(loading);
+      return;
+    }
     const c=detail.conversation,online=actor?.mode==="live",permissions=model.permissions(c,Date.now()),version=c.id+":"+c.version+":"+model.status(c,Date.now())+":"+(online?liveReady:"demo");
     if(online&&!liveReady)for(const key of Object.keys(permissions))permissions[key]=false;
     if(!force&&ui.renderedVersion===version)return;ui.renderedVersion=version;
@@ -443,7 +469,7 @@ const start=function startInbox(root,copy,model){
     const oldInput=pane.querySelector("#connect-inbox-reply");
     const caret=active==="connect-inbox-reply"&&oldInput?[oldInput.selectionStart,oldInput.selectionEnd,oldInput.selectionDirection]:null;
     const header=el("div",null,"connect-inbox-detail-head"),top=el("div",null,"connect-inbox-row-top");
-    const back=button(t.back,"secondary-button connect-inbox-back",()=>{if(busy)return;const previous=selection;selection=null;detail=null;draft="";pending=null;replyLang=null;generation++;ui.renderedVersion=null;renderList();renderDetail(true);const row=[...ui.list.querySelectorAll("[data-conversation-id]")].find(n=>n.dataset.conversationId===previous);(row||ui.list.querySelector("button")||ui.search).focus({preventScroll:true});});back.disabled=busy;
+    const back=conversationBack(t.back);
     const title=el("h2",t.guest+" · "+c.id.slice(-8));title.tabIndex=-1;title.id="connect-inbox-conversation-title";
     top.append(title,el("span",t[model.status(c,Date.now())],"connect-inbox-pill"));header.append(back,top,el("p",t.assignment+": "+staffName(c.assigneeId)));
     const context=el("div",null,"connect-inbox-context");
@@ -489,13 +515,14 @@ const start=function startInbox(root,copy,model){
     form.addEventListener("submit",event=>{event.preventDefault();if(send.disabled)return;const attempt=pending&&pending.text===draft?pending:{clientId:root.crypto.randomUUID(),text:draft,language:replyLang};pending=attempt;mutate({type:"send",...attempt});});
     const formFoot=el("div",null,"connect-inbox-row-top");formFoot.append(counter,send);form.append(input,formFoot);footer.append(languageLabel,quick,form);if(!permissions.reply)footer.append(el("p",t.inactive,"connect-inbox-notice"));
     pane.replaceChildren(header,log,footer);update();log.scrollTop=bottom?log.scrollHeight:oldScroll;
+    if(focusSelection===c.id){focusSelection=null;focusConversationControl(title);}
     if(active==="connect-inbox-reply"&&!input.disabled){input.focus({preventScroll:true});if(caret)input.setSelectionRange(...caret);}else if(active==="connect-inbox-assignee"&&!select.disabled)select.focus({preventScroll:true});
   }
   async function open(id){
     if(busy||!syncIdentity()||!isPage())return;
-    if(selection!==id){selection=id;detail=null;draft="";pending=null;replyLang=null;generation++;ui.renderedVersion=null;renderList();renderDetail(true);}
+    if(selection!==id){selection=id;focusSelection=id;detail=null;draft="";pending=null;replyLang=null;generation++;ui.renderedVersion=null;renderList();renderDetail(true);}
     await refresh(true);
-    if(selection===id&&isPage())doc.getElementById("connect-inbox-conversation-title")?.focus({preventScroll:true});
+
   }
   async function refresh(force=false){
     const a=syncIdentity();if(!a){if(isPage()&&!ui)showNotice();return;}
@@ -541,7 +568,7 @@ const start=function startInbox(root,copy,model){
     }finally{busy=false;if(run===generation&&ui&&isPage()){renderDetail(true);await refresh(true);}root.setTimeout(()=>refresh(),0);}
   }
   function navigate(){
-    generation++;
+    generation++;focusSelection=null;
     if(!isPage()){if(actor?.mode==="live"){rows=[];liveReady=false;updateBadge();}selection=null;detail=null;draft="";pending=null;replyLang=null;ui=null;host.replaceChildren(el("h1",w().title));host.firstChild.id="connect-inbox-title";return;}
     if(syncIdentity()){build();refresh(true);}else showNotice();
   }

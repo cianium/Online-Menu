@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r31-managed-sms`;
+const CACHE_NAME = `${menuCachePrefix}r31-managed-sms-auth-hero`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   "./css/interaction-system.css",
   "./css/catalog-browse.css",
   "./css/customer-polish.css",
+  "./css/phone-auth.css",
   "./css/connect.css",
   "./css/cart-checkout.css",
   "./js/data.js",

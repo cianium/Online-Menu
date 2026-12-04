@@ -411,6 +411,7 @@ async function signTableQr(branchId:string,tableId:string,qrVersion:number) {
   const qrToken=`${message}.${base64}`;
   const origin=(Deno.env.get("ROMANO_CUSTOMER_ORIGIN") || "https://food.kiankhayat.me").replace(/\/$/,"");
   const url=new URL(origin+"/");
+  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash) throw new Error("INVALID_CUSTOMER_ORIGIN");
   url.searchParams.set("qr",qrToken);
   return {qrUrl:url.toString(),qrVersion};
 }
@@ -574,7 +575,7 @@ Deno.serve(async req => {
     if(path==="/admin/branches" && req.method==="GET") {
       const m=resolveMember(p,undefined,"viewer");
       if(!m) return failure("FORBIDDEN","Restaurant access denied.",id,403,newCookies);
-      return reply(await branchSettings(m),id,200,newCookies);
+      return reply({...await branchSettings(m),canManageTables:(roleRanks[m.role]||0)>=roleRanks.manager},id,200,newCookies);
     }
     if(path==="/admin/branches" && req.method==="POST") {
       return failure("FEATURE_DISABLED","Additional restaurant locations are not supported.",id,405,newCookies);
@@ -587,16 +588,11 @@ Deno.serve(async req => {
       const value=record(await readBody(req,16_384));
       if(!branch) return failure("NOT_FOUND","Branch not found.",id,404,newCookies);
       if(!value || typeof value.qrOrderingEnabled!=="boolean") return failure("VALIDATION_ERROR","Invalid settings.",id,422,newCookies);
-      if(value.qrOrderingEnabled) {
-        if(!branch.active || !branch.currency_code || !branch.menu_price_to_minor_multiplier)
-          return failure("VALIDATION_ERROR","Set branch prices and currency before enabling QR.",id,422,newCookies);
-        const {count,error:countError}=await service.from("restaurant_tables").select("id",{head:true,count:"exact"})
-          .eq("restaurant_id",m.restaurant_id).eq("branch_id",branch.id).eq("active",true);
-        if(countError) throw countError;
-        if(!count) return failure("VALIDATION_ERROR","Add an active table before enabling QR.",id,422,newCookies);
-      }
-      const {error}=await service.from("branches").update({qr_ordering_enabled:value.qrOrderingEnabled})
-        .eq("restaurant_id",m.restaurant_id).eq("id",branch.id);
+      const {error}=await service.rpc("romano_set_qr_ordering",{
+        p_restaurant:m.restaurant_id,p_branch:branch.id,p_enabled:value.qrOrderingEnabled
+      });
+      if(error?.code==="22023") return failure("QR_ORDERING_NOT_READY","Configure prices and add an active table before enabling QR.",id,422,newCookies);
+      if(error?.code==="P0002") return failure("NOT_FOUND","Branch not found.",id,404,newCookies);
       if(error) throw error;
       return reply({saved:true,enabled:value.qrOrderingEnabled},id,200,newCookies);
     }
@@ -607,9 +603,14 @@ Deno.serve(async req => {
       const branch=await ownedBranch(m,branchTablesMatch[1]);
       if(!branch) return failure("NOT_FOUND","Branch not found.",id,404,newCookies);
       if(req.method==="POST") {
-        const table=await createRestaurantTable(m,branch.id,await readBody(req,16_384));
-        if(!table) return failure("VALIDATION_ERROR","Invalid table input.",id,422,newCookies);
-        return reply({table},id,201,newCookies);
+        try {
+          const table=await createRestaurantTable(m,branch.id,await readBody(req,16_384));
+          if(!table) return failure("VALIDATION_ERROR","Invalid table input.",id,422,newCookies);
+          return reply({table},id,201,newCookies);
+        } catch(error) {
+          if(record(error)?.code==="23505") return failure("TABLE_CODE_EXISTS","This table code already exists.",id,409,newCookies);
+          throw error;
+        }
       }
       const {data,error}=await service.from("restaurant_tables").select("id,code,display_name,active,qr_version")
         .eq("restaurant_id",m.restaurant_id).eq("branch_id",branch.id).order("created_at");
@@ -641,6 +642,7 @@ Deno.serve(async req => {
       });
       if(error) {
         if(error.code==="P0002") return failure("NOT_FOUND","Table not found.",id,404,newCookies);
+        if(error.code==="55000") return failure("LAST_ACTIVE_TABLE","Disable QR ordering before deactivating the last active table.",id,409,newCookies);
         if(error.code==="22023" || error.code==="22003")
           return failure("VALIDATION_ERROR","Invalid QR table configuration.",id,422,newCookies);
         throw error;
@@ -659,7 +661,7 @@ Deno.serve(async req => {
       const m=resolveMember(p,undefined,"manager");
       if(!m) return failure("FORBIDDEN","Manager access required.",id,403,newCookies);
       const branch=await ownedBranch(m,tableQrMatch[1]);
-      if(!branch) return failure("NOT_FOUND","Branch not found.",id,404,newCookies);
+      if(!branch?.active) return failure("NOT_FOUND","Branch is not active.",id,404,newCookies);
       const {data:table,error}=await service.from("restaurant_tables")
         .select("id,qr_version,active")
         .eq("restaurant_id",m.restaurant_id).eq("branch_id",branch.id)

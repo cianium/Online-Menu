@@ -14,7 +14,6 @@
         initToasts();
         initConfirmDialog();
         initKeyboardShortcuts();
-        initSidebarA11y();
         initProductStatusFilter();
         initProductToolbar();
         initCategoryToolbar();
@@ -205,31 +204,10 @@
     function initKeyboardShortcuts() {
         document.addEventListener("keydown", e => {
             const typing = ["INPUT","TEXTAREA","SELECT"].includes(e.target?.tagName);
-            if (saveInProgress || !adminInitialized || document.querySelector(".admin-app").inert || document.querySelector(".admin-modal.is-open, dialog[open]") || typing || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (saveInProgress || !adminInitialized || document.querySelector(".admin-app").inert || document.querySelector(".admin-modal.is-open, dialog[open], #sidebar.is-open") || typing || e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key.toLowerCase() === "n" && typeof openProductModal === "function") { e.preventDefault(); navigateTo("products"); setTimeout(()=>openProductModal(), 30); }
             if (e.key.toLowerCase() === "g" && e.shiftKey && typeof navigateTo === "function") { e.preventDefault(); navigateTo("dashboard"); }
         });
-    }
-
-    function initSidebarA11y() {
-        const sidebar = document.querySelector("#sidebar");
-        const opener = document.querySelector("#mobile-menu-button");
-        if (!sidebar || !opener) return;
-        const observer = new MutationObserver(() => {
-            const open = sidebar.classList.contains("is-open");
-            opener.setAttribute("aria-expanded", String(open));
-            sidebar.setAttribute("aria-hidden", String(window.innerWidth < 1000 && !open));
-            sidebar.inert = window.innerWidth < 1000 && !open;
-        });
-        observer.observe(sidebar, { attributes:true, attributeFilter:["class"] });
-        const sync = () => {
-            const open = sidebar.classList.contains("is-open");
-            opener.setAttribute("aria-expanded", String(open));
-            sidebar.setAttribute("aria-hidden", String(window.innerWidth < 1000 && !open));
-            sidebar.inert = window.innerWidth < 1000 && !open;
-        };
-        window.addEventListener("resize", sync, { passive: true });
-        sync();
     }
 
     function initProductStatusFilter() {
@@ -565,9 +543,15 @@
             const modal = document.querySelector(".admin-modal.is-open");
             if (!modal) return;
             const focusables = [...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
-            if (!focusables.length) return;
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
+            const visible = focusables.filter(control => control.getClientRects().length && getComputedStyle(control).visibility === "visible" && !control.closest("[inert]"));
+            if (!visible.length) return;
+            const first = visible[0];
+            const last = visible.at(-1);
+            if (!visible.includes(document.activeElement)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+                return;
+            }
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });

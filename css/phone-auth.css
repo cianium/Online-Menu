@@ -1,0 +1,152 @@
+/* Connected authentication follows the Barber-Shop customer and owner shells. */
+.ramen-auth-entry {
+  isolation:isolate;
+  background:#10110f;
+  color:#fff;
+  --auth-accent:#d6ad70;
+  --auth-light:#e9c58a;
+}
+.ramen-auth-entry::before {
+  content:"";
+  position:fixed;
+  inset:-4%;
+  z-index:-1;
+  background:linear-gradient(95deg,#07080a8c,#07080a40),
+    url("../assets/images/hero/hero.jpg") 67% 43% / cover no-repeat,#202321;
+  filter:saturate(.78) blur(5px);
+  pointer-events:none;
+}
+.ramen-auth-entry[open] {
+  background:transparent;
+}
+.ramen-auth-entry .customer-entry-panel {
+  width:min(100%,440px);
+  padding:clamp(14px,4vw,30px);
+  border:0;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+  text-align:center;
+}
+.ramen-auth-owner .customer-entry-panel {
+  padding:clamp(18px,5vw,28px);
+  border:1px solid #ffffff2e;
+  border-radius:22px;
+  background:#191b1a;
+  box-shadow:0 12px 32px #0005;
+}
+.ramen-auth-entry .customer-entry-top {
+  position:relative;
+  justify-content:center;
+  margin-bottom:16px;
+}
+.ramen-auth-entry .customer-entry-brand {
+  flex-direction:column;
+  gap:4px;
+  font:clamp(22px,5vw,29px)/1.15 Georgia,serif;
+}
+.ramen-auth-entry .customer-entry-brand img {
+  width:40px;
+  height:40px;
+  border:0;
+}
+.ramen-auth-entry select {
+  position:absolute;
+  inset-block-start:0;
+  inset-inline-end:0;
+  background:#191b1a;
+  border-color:#ffffff55;
+}
+.ramen-auth-entry .customer-entry-panel h1 {
+  margin:0;
+  font-size:clamp(22px,5vw,28px);
+  line-height:1.55;
+  font-weight:800;
+}
+.ramen-auth-entry .customer-entry-panel .customer-entry-intro {
+  color:#d5d4ce;
+  margin:6px auto 18px;
+  line-height:1.85;
+}
+.ramen-auth-entry .customer-entry-panel .customer-entry-phone {
+  color:#b7f0d3;
+  margin:0 auto 14px;
+}
+.ramen-auth-entry .customer-entry-panel form {gap:14px}
+.ramen-auth-entry .customer-entry-panel label {
+  text-align:start;
+  font-size:14px;
+  line-height:1.7;
+  color:#fffffff0;
+}
+.ramen-auth-control {
+  display:flex;
+  align-items:center;
+  min-height:52px;
+  padding-inline:12px;
+  border:1px solid #ffffff8c;
+  border-radius:14px;
+  background:#2527264d;
+}
+.ramen-auth-owner .ramen-auth-control {
+  border-color:#83847e;
+  border-radius:12px;
+  background:#111311;
+}
+.ramen-auth-control:focus-within {
+  outline:2px solid var(--auth-light);
+  outline-offset:2px;
+}
+.ramen-auth-entry .ramen-auth-control input {
+  min-height:50px;
+  padding:0;
+  border:0;
+  background:transparent;
+  outline:none;
+  color:#fff;
+}
+.ramen-auth-entry input::placeholder {color:#b4b5af}
+.ramen-auth-entry .ramen-auth-control input[name=code] {
+  letter-spacing:.22em;
+  font-size:16px;
+}
+.ramen-auth-entry .ramen-auth-control:has([aria-invalid=true]) {border-color:#e78390}
+.ramen-auth-entry .customer-entry-submit {
+  min-height:48px;
+  border:1px solid var(--auth-light);
+  border-radius:14px;
+  background:linear-gradient(115deg,var(--auth-light),var(--auth-accent));
+  color:#16130e;
+  font-weight:700;
+}
+.ramen-auth-owner .customer-entry-submit {border-radius:12px}
+.ramen-auth-entry .customer-entry-guest {
+  color:#ffffffe0;
+  font-size:14px;
+}
+.ramen-auth-entry .customer-entry-panel > .customer-entry-guest {border:0}
+.ramen-auth-entry .ramen-auth-secondary {
+  border:1px solid #ffffff75;
+  border-radius:12px;
+  background:#ffffff0f;
+}
+.ramen-auth-entry .ramen-auth-footer {
+  color:#ffffffb0;
+  font-size:13px;
+  margin:24px auto 0;
+}
+.ramen-auth-entry .ramen-auth-link {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  color:var(--auth-light);
+  text-decoration:underline;
+}
+.ramen-auth-entry .customer-entry-panel .customer-entry-error:not(:empty) {
+  padding:10px 12px;
+  border:1px solid #e78390;
+  border-radius:12px;
+  background:#3a1c20;
+  color:#ffd9df;
+  text-align:start;
+}

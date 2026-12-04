@@ -9,13 +9,13 @@
     const reviewKey = reviewModel.key(tenant);
     let displayedReview = null;
     const t = key => window.ROMANO_ADMIN_I18N.get(key);
-    const local = () => typeof adminInitialized !== 'undefined' && adminInitialized && !window.RomanoAPI?.enabled && !document.querySelector('.admin-app').inert;
+    const local = () => typeof adminInitialized !== 'undefined' && adminInitialized && adminDemoMode && demoAdminSignedIn() && !window.RomanoAPI?.enabled && !document.querySelector('.admin-app').inert;
     const $ = id => document.getElementById(id);
     const make = (tag, text, cls) => { const node=document.createElement(tag); if(text!==undefined) node.textContent=text; if(cls) node.className=cls; return node; };
     const userText = (tag,text,cls) => {const node=make(tag,text,cls);node.dataset.adminUserText='true';return node;};
     const format = n => new Intl.NumberFormat(document.documentElement.lang).format(n);
     let orderSummary = {available:false};
-    let editing = null, drafts = [], baseline = null, draftsReadable = true;
+    let editing = null, drafts = [], baseline = null, draftsReadable = true, savingDraft = false;
     const triggers = {birthday:'تولد','new-year':'سال نو','first-purchase':'اولین خرید',threshold:'حداقل مبلغ خرید',custom:'مناسبت دلخواه'};
     const rewards = {none:'بدون پاداش',percent:'درصد تخفیف',fixed:'مبلغ تخفیف',gift:'هدیه'};
     function renderOrders() {
@@ -62,12 +62,13 @@
     }
     function lockDraftActions(){
         const editingForm=!$('loyalty-form').hidden;
-        $('loyalty-add').disabled=editingForm||!draftsReadable;
-        $('loyalty-list').querySelectorAll('button').forEach(button=>button.disabled=editingForm);
+        $('loyalty-add').disabled=editingForm||!draftsReadable||savingDraft;
+        $('loyalty-form').querySelector('[type=submit]').disabled=savingDraft;
+        $('loyalty-list').querySelectorAll('button').forEach(button=>button.disabled=editingForm||savingDraft);
     }
     function renderDrafts() {
         const list=$('loyalty-list'), add=$('loyalty-add'), form=$('loyalty-form');
-        const available=local(); list.replaceChildren(); add.hidden=!available; $('loyalty-connected').hidden=available;
+        const available=local(); list.replaceChildren(); add.hidden=!available; $('loyalty-connected').hidden=available; $('loyalty-local-notice').hidden=!available;
         if(!available){form.hidden=true; return;}
         if(!drafts.length) list.append(make('p',t('هنوز پیش‌نویسی ثبت نشده است.'),'panel'));
         for(const rule of drafts) {
@@ -94,12 +95,25 @@
         try { baseline=localStorage.getItem(ruleKey);drafts=model.readRules(baseline);draftsReadable=true;renderDrafts();return true; }
         catch {drafts=[];baseline=null;draftsReadable=false;renderDrafts();$('loyalty-add').disabled=true;status('خواندن داده محلی ممکن نیست.');return false;}
     }
-    function save(next) {
-        if(!local())return false;
+    async function save(next) {
+        if(!local()||savingDraft)return false;
+        const expected=baseline;
+        savingDraft=true;lockDraftActions();status("در حال ذخیره…");
         try {
-            if(localStorage.getItem(ruleKey)!==baseline){status('پیش‌نویس در تب دیگری تغییر کرده است. دوباره صفحه را باز کنید.');return false;}
-            const raw=JSON.stringify(next);model.readRules(raw);localStorage.setItem(ruleKey,raw);baseline=raw;drafts=next;renderDrafts();status('پیش‌نویس فقط در این مرورگر ذخیره شد.');return true;
+            const commit=()=>{
+                if(!local())return false;
+                if(localStorage.getItem(ruleKey)!==expected){
+                    status('پیش‌نویس در تب دیگری تغییر کرده است. دوباره صفحه را باز کنید.');return false;
+                }
+                const raw=JSON.stringify(next);
+                model.readRules(raw);
+                localStorage.setItem(ruleKey,raw);
+                baseline=raw;drafts=next;renderDrafts();
+                status('پیش‌نویس فقط در این مرورگر ذخیره شد.');return true;
+            };
+            return await navigator.locks.request(ruleKey,commit);
         } catch {status('ذخیره انجام نشد. اطلاعات فرم حفظ شده است؛ دوباره تلاش کنید.');return false;}
+        finally {savingDraft=false;lockDraftActions();}
     }
     function openRule(rule) {
         if(!local())return;
@@ -110,25 +124,25 @@
     function init() {
         const form=$('loyalty-form');
         $('loyalty-add').addEventListener('click',()=>{if(!form.hidden||!reloadDrafts())return;if(drafts.length>=100){status('حداکثر ۱۰۰ پیش‌نویس مجاز است.');return;}openRule(null);});
-        $('loyalty-cancel').addEventListener('click',async()=>{if(!await window.RomanoConfirm(t('پیش‌نویس ذخیره‌نشده کنار گذاشته شود؟')))return;form.hidden=true;editing=null;reloadDrafts();$('loyalty-add').focus();});
+        $('loyalty-cancel').addEventListener('click',async()=>{if(savingDraft||!await window.RomanoConfirm(t('پیش‌نویس ذخیره‌نشده کنار گذاشته شود؟'))||savingDraft)return;form.hidden=true;editing=null;reloadDrafts();$('loyalty-add').focus();});
         form.addEventListener('change',updateFields);
         form.addEventListener('input',updatePreview);
-        window.addEventListener('beforeunload',event=>{if(local()&&!form.hidden){event.preventDefault();event.returnValue='';}});
-        form.addEventListener('submit',event=>{
-            event.preventDefault();if(!local())return;
+        window.addEventListener('beforeunload',event=>{if(local()&&(savingDraft||!form.hidden)){event.preventDefault();event.returnValue='';}});
+        form.addEventListener('submit',async event=>{
+            event.preventDefault();if(!local()||savingDraft)return;
             const rule=model.validateRule(Object.fromEntries(new FormData(form)));
             if(!rule){status('اطلاعات قانون معتبر نیست.');return;}
             const previous=drafts.find(item=>item.id===editing);
             if(editing&&!previous){status('اطلاعات قانون معتبر نیست.');return;}
             const item={...rule,id:previous?.id??(globalThis.crypto?.randomUUID?.()||`draft-${Date.now()}-${Math.random().toString(36).slice(2)}`),enabled:previous?.enabled??false};
-            if(save(previous?drafts.map(r=>r.id===editing?item:r):[...drafts,item])){form.hidden=true;editing=null;lockDraftActions();$('loyalty-add').focus();}
+            if(await save(previous?drafts.map(r=>r.id===editing?item:r):[...drafts,item])){form.hidden=true;editing=null;lockDraftActions();$('loyalty-add').focus();}
         });
         $('loyalty-list').addEventListener('click',async event=>{
-            const button=event.target.closest('[data-rule-action]');if(!button||!local()||!form.hidden)return;
+            const button=event.target.closest('[data-rule-action]');if(!button||!local()||!form.hidden||savingDraft)return;
             const rule=drafts.find(item=>item.id===button.dataset.id);if(!rule)return;
             if(button.dataset.ruleAction==='edit'){openRule(rule);return;}
-            if(button.dataset.ruleAction==='toggle'){save(drafts.map(r=>r.id===rule.id?{...r,enabled:!r.enabled}:r));return;}
-            if(button.dataset.ruleAction==='delete'){const expectedBaseline=baseline;if(await window.RomanoConfirm(t('این پیش‌نویس حذف شود؟'))){if(baseline!==expectedBaseline||!form.hidden){status('پیش‌نویس در تب دیگری تغییر کرده است. دوباره صفحه را باز کنید.');return;}save(drafts.filter(r=>r.id!==rule.id));}}
+            if(button.dataset.ruleAction==='toggle'){await save(drafts.map(r=>r.id===rule.id?{...r,enabled:!r.enabled}:r));return;}
+            if(button.dataset.ruleAction==='delete'){const expectedBaseline=baseline;if(await window.RomanoConfirm(t('این پیش‌نویس حذف شود؟'))){if(baseline!==expectedBaseline||!form.hidden){status('پیش‌نویس در تب دیگری تغییر کرده است. دوباره صفحه را باز کنید.');return;}await save(drafts.filter(r=>r.id!==rule.id));}}
         });
         $('overview-rating-actions').addEventListener('click',event=>{
             const action=event.target.closest('[data-rating-action]')?.dataset.ratingAction;if(!local()||!['approve','reject'].includes(action))return;

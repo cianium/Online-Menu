@@ -22,5 +22,43 @@ test('Meli Payamak pattern request is fixed HTTPS, form encoded and rejects prov
 test('Managed SMS off without keys and every settings operation requires owner',async()=>{
  const routes=[];const db=()=>{throw Error('must not query database');};
  const resolve=managedSms({env:{},db,transaction:db,legacy:{enabled:false},adminRoute:(method,path,role)=>routes.push({method,path,role}),audit:db,ok:db});
- assert.deepEqual(await resolve(),{enabled:false});assert.equal(routes.length,4);assert.ok(routes.every(r=>r.role==='owner'));
+ assert.deepEqual(await resolve(),{enabled:false});assert.equal(routes.length,5);assert.ok(routes.every(r=>r.role==='owner'));
+});
+
+test('A template test sends only to the owner mobile and records only provider acceptance',async()=>{
+ const restaurant='restaurant-qa',phone='+989123456789';
+ const routes=new Map(),deliveries=[];
+ let row={restaurant_id:restaurant,username:cfg.username,password_ciphertext:sealPassword(key,restaurant,cfg.password),
+  body_id:cfg.bodyId,checked_at:new Date(),version:3};
+ let accepted=false;
+ const db=async(sql,params)=>{
+  if(sql.startsWith('select id'))return {rows:[{id:restaurant}]};
+  if(sql.startsWith('select *'))return {rows:[row]};
+  assert.match(sql,/set template_checked_at=now\(\),version=version\+1/);
+  assert.deepEqual(params,[restaurant,row.version]);
+  row={...row,template_checked_at:new Date(),version:row.version+1};
+  return {rows:[row]};
+ };
+ managedSms({env:{PHONE_AUTH_SECRET:'s'.repeat(32),PHONE_AUTH_SMS_CONFIG_KEY:key.toString('hex')},
+  db,legacy:{enabled:false},adminRoute:(_method,path,_role,handler)=>routes.set(path,handler),
+  audit:async()=>{},ok:data=>data,fetcher:async(_url,options)=>{
+   deliveries.push(Object.fromEntries(options.body));
+   return {ok:true,json:async()=>({RetStatus:1,Value:accepted?'12345':'-10'})};
+  }});
+ const handler=routes.get('/sms-settings/test-template');
+ const call=(version,ownerPhone)=>handler({request:{body:{version,to:'+989111111111'}},membership:{restaurant_id:restaurant},
+  session:{user_id:'owner',phone:ownerPhone},reply:{send:value=>value}});
+ await assert.rejects(call(2,phone),e=>e.apiCode==='SMS_SETTINGS_CONFLICT');
+ await assert.rejects(call(3,null),e=>e.apiCode==='SMS_TEST_PHONE_REQUIRED');
+ assert.equal(deliveries.length,0);
+ await assert.rejects(call(3,phone),e=>e.apiCode==='SMS_PROVIDER_REJECTED');
+ assert.equal(row.template_checked_at,undefined);
+ accepted=true;
+ const result=await call(3,phone);
+ assert.equal(result.templateChecked,true);
+ assert.equal(result.version,4);
+ assert.equal(deliveries.at(-1).to,'09123456789');
+ assert.match(deliveries.at(-1).text,/^\d{6}$/);
+ assert.equal(Object.hasOwn(result,'password'),false);
+ assert.equal(Object.hasOwn(result,'text'),false);
 });

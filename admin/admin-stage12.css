@@ -46,7 +46,7 @@
 #loyalty-form [hidden], #loyalty-form[hidden], #loyalty-add[hidden], #loyalty-connected[hidden],#overview-rating-actions[hidden] { display:none!important; }
 #loyalty-status { color:var(--admin-ink-soft); font-size:13px; }
 #restaurant-settings-form .form-field input,#restaurant-settings-form .form-field textarea { min-width:0; }
-@media (max-width:999px) {
+@media (max-width:999.98px) {
   html { scroll-padding-block-end:calc(var(--admin-stage-nav-height) + env(safe-area-inset-bottom) + 20px); }
   .admin-main { padding-block-end:calc(var(--admin-stage-nav-height) + env(safe-area-inset-bottom) + 18px); }
   .admin-header-compact .mobile-menu-button { display:flex; }
@@ -179,3 +179,28 @@ html[dir="rtl"] .sidebar-navigation .nav-item.active {box-shadow:inset -3px 0 0 
 #revenue-top-items{margin:0;padding-inline-start:1.75rem}
 #revenue-top-items li{padding:.4rem .25rem;border-block-end:1px solid var(--admin-line);overflow-wrap:anywhere}
 #revenue-top-items li span{margin-inline-start:.75rem;font-variant-numeric:tabular-nums;font-weight:700}
+
+@media (max-width:999.98px) {
+  body.admin-drawer-open { overflow:hidden; }
+  body.admin-drawer-open .admin-bottom-nav { visibility:hidden; }
+  .sidebar { padding-inline-start:env(safe-area-inset-left); }
+  html[dir="rtl"] .sidebar { padding-inline-start:env(safe-area-inset-right); }
+  .sidebar-header { padding-block-start:max(14px, env(safe-area-inset-top)); }
+  .admin-header.admin-header-compact { padding-block-start:max(8px, env(safe-area-inset-top)); }
+  .admin-header.admin-header-compact,
+  .admin-content {
+    padding-inline-start:max(12px, env(safe-area-inset-left));
+    padding-inline-end:max(12px, env(safe-area-inset-right));
+  }
+  html[dir="rtl"] :is(.admin-header.admin-header-compact, .admin-content) {
+    padding-inline-start:max(12px, env(safe-area-inset-right));
+    padding-inline-end:max(12px, env(safe-area-inset-left));
+  }
+}
+@media (max-width:999.98px) and (max-height:480px) {
+  :root { --admin-stage-nav-height:56px; }
+  .admin-bottom-nav button { min-height:46px; gap:2px; padding-block:2px; }
+  .admin-bottom-nav svg { width:18px; height:18px; }
+  .sidebar-header { min-height:56px; padding-block-end:6px; }
+  .sidebar-footer { padding-block-start:6px; }
+}

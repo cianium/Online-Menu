@@ -11,6 +11,10 @@
   let orderDataAvailable = false;
   let refreshVersion = 0;
   let tableVersion = 0;
+  let branchVersion = 0;
+  let qrRequest = 0;
+  let canManageTables = false;
+  let branchLoadingError = false;
 
   function updateSoundButton() {
     const button=document.querySelector("#orders-sound");
@@ -182,9 +186,13 @@
   }
 
   async function loadBranches() {
-    if (!window.RomanoAPI?.enabled) {branches=[];syncGateway();syncBranchManagement();return;}
+    const version=++branchVersion;
+    if (!window.RomanoAPI?.enabled) {branches=[];canManageTables=false;syncGateway();syncBranchManagement();return;}
     try {
       const data = await window.RomanoAPI.branches();
+      if(version!==branchVersion)return;
+      canManageTables=data?.canManageTables===true;
+      branchLoadingError=false;
       const configured = Array.isArray(data?.branches) ? data.branches.filter(row=>row.active!==false) : [];
       branches = configured.length===1?configured:[];
       const select = document.querySelector("#gateway-branch");
@@ -193,7 +201,10 @@
       if(branches.some(item=>item.id===selected)) select.value=selected;
       syncGateway();
       syncBranchManagement();
-    } catch { branches=[];syncGateway();syncBranchManagement(); }
+    } catch {
+      if(version!==branchVersion)return;
+      branches=[];canManageTables=false;branchLoadingError=true;syncGateway();syncBranchManagement();
+    }
   }
 
   function syncDemoGateways(){
@@ -214,7 +225,7 @@
     const id = document.querySelector("#gateway-branch")?.value;
     const branch = branches.find((item) => item.id === id);
     const form=document.querySelector("#gateway-settings-form");
-    const enabled=Boolean(branch&&window.RomanoAPI?.enabled);
+    const enabled=Boolean(branch&&canManageTables&&window.RomanoAPI?.enabled);
     if(form)for(const input of form.querySelectorAll("input,select,button"))input.disabled=!enabled;
     if(form)form.hidden=typeof adminDemoMode!=="undefined"&&adminDemoMode&&!window.RomanoAPI?.enabled;
     if(!enabled){
@@ -232,7 +243,7 @@
     const message = document.querySelector("#gateway-message");
     const branchId = document.querySelector("#gateway-branch").value;
     const merchantId = document.querySelector("#gateway-merchant-id").value.trim();
-    if (!window.RomanoAPI?.enabled || !branches.some(item=>item.id===branchId)) return;
+    if (!canManageTables || !window.RomanoAPI?.enabled || !branches.some(item=>item.id===branchId)) return;
     if (document.querySelector("#gateway-provider").value!=="zarinpal") return;
     if (!merchantId) { message.textContent = t("برای تغییر تنظیمات، Merchant ID کامل را وارد کنید."); return; }
     try {
@@ -262,9 +273,11 @@
     select.disabled=!branch;
     const checkbox=document.querySelector("#ops-qr-enabled");
     checkbox.checked=branch?.qr_ordering_enabled===true;
-    checkbox.disabled=!branch;
-    document.querySelector("#ops-save-branch").disabled=!branch;
-    for(const input of document.querySelectorAll("#create-table-form input,#create-table-form button"))input.disabled=!branch;
+    checkbox.disabled=!branch||!canManageTables;
+    document.querySelector("#ops-save-branch").disabled=!branch||!canManageTables;
+    for(const input of document.querySelectorAll("#create-table-form input,#create-table-form button"))input.disabled=!branch||!canManageTables;
+    document.querySelector("#create-table-form").hidden=!branch||!canManageTables;
+    document.querySelector("#ops-ordering-form").hidden=!branch||!canManageTables;
     refreshTables();
   }
 
@@ -312,7 +325,11 @@
     const selected=select?.value || "";
     const version=++tableVersion;
     host.replaceChildren();
-    if(!window.RomanoAPI?.enabled||!selected) {host.textContent=t(window.RomanoAPI?.enabled?"رستوران عملیاتی هنوز پیکربندی نشده است.":"تنظیمات عملیاتی در نسخه مستقل در دسترس نیست.");return;}
+    if(!window.RomanoAPI?.enabled||!selected) {
+      host.textContent=t(branchLoadingError?"بارگیری تنظیمات میزها انجام نشد.":window.RomanoAPI?.enabled?"رستوران عملیاتی هنوز پیکربندی نشده است.":"تنظیمات عملیاتی در نسخه مستقل در دسترس نیست.");
+      return;
+    }
+    host.textContent=t("در حال بارگیری میزها…");
     try {
       const result=await window.RomanoAPI.tables(selected);
       if(version!==tableVersion || select.value!==selected) return;
@@ -323,42 +340,62 @@
           <div class="ops-table-info"><strong>${safe(table.display_name)}</strong>
             <small> · ${safe(table.code)} · ${safe(t(table.active?"میز فعال":"میز غیرفعال"))}</small>
           </div>
-          <div class="ops-table-actions">
+          ${canManageTables?`<div class="ops-table-actions">
             <button type="button" data-table-qr="${safe(table.id)}" ${table.active?"":"disabled"}>${safe(t("دریافت لینک QR"))}</button>
             <button type="button" data-table-status="${safe(table.id)}" data-active="${table.active?"true":"false"}">${safe(t(table.active?"غیرفعال‌کردن میز":"فعال‌کردن میز"))}</button>
             <button type="button" data-table-rotate="${safe(table.id)}">${safe(t("باطل‌کردن QR قبلی"))}</button>
-          </div>
+          </div>`:""}
         </div>`).join("");
       const byId=new Map(tables.map(table=>[table.id,table]));
+      function invalidateRowQr(button){
+        qrRequest++;
+        const row=button.closest(".ops-table");
+        row.setAttribute("aria-busy","true");
+        row.querySelector(".ops-qr-result")?.remove();
+        row.querySelectorAll("button").forEach(control=>control.disabled=true);
+      }
+      function unlockRow(button,id){
+        if(!button.isConnected||version!==tableVersion)return;
+        const row=button.closest(".ops-table");
+        row.removeAttribute("aria-busy");
+        row.querySelectorAll(".ops-table-actions button").forEach(control=>{
+          control.disabled=Boolean(control.dataset.tableQr&&!byId.get(id)?.active);
+        });
+      }
       host.querySelectorAll("[data-table-qr]").forEach(button=>button.addEventListener("click",async()=>{
+        const request=++qrRequest;
         button.disabled=true;opsMessage("");
         try {
           const output=await window.RomanoAPI.tableQr(selected,button.dataset.tableQr);
-          if(select.value!==selected) return;
+          if(request!==qrRequest||version!==tableVersion||select.value!==selected||!button.isConnected)return;
           const table=byId.get(button.dataset.tableQr);
-          if(!table || typeof output?.qrUrl!=="string") throw new Error("INVALID_QR_RESPONSE");
-          renderQrResult(button.closest(".ops-table"),table,output.qrUrl);
-        }catch{opsMessage("ساخت QR انجام نشد.");}
-        finally{button.disabled=false;}
+          if(!table||output?.qrVersion!==table.qr_version||typeof output.qrUrl!=="string")throw new Error("INVALID_QR_RESPONSE");
+          const url=new URL(output.qrUrl);
+          if(url.protocol!=="https:"||url.username||url.password||!url.searchParams.get("qr"))throw new Error("INVALID_QR_RESPONSE");
+          renderQrResult(button.closest(".ops-table"),table,url.href);
+        }catch{if(request===qrRequest&&version===tableVersion)opsMessage("ساخت QR انجام نشد.");}
+        finally{if(!button.closest(".ops-table")?.hasAttribute("aria-busy"))button.disabled=false;}
       }));
       host.querySelectorAll("[data-table-status]").forEach(button=>button.addEventListener("click",async()=>{
         const active=button.dataset.active!=="true";
         if(!active && !window.confirm(t("غیرفعال‌کردن میز، سفارش‌گیری از این میز را متوقف می‌کند. ادامه می‌دهید؟"))) return;
+        invalidateRowQr(button);
         button.disabled=true;opsMessage("");
         try{
           await window.RomanoAPI.setTableActive(selected,button.dataset.tableStatus,active);
           if(select.value===selected){await refreshTables();opsMessage("وضعیت میز ذخیره شد.");}
-        }catch{opsMessage("تغییر وضعیت میز انجام نشد.");}
-        finally{button.disabled=false;}
+        }catch(error){opsMessage(error?.code==="LAST_ACTIVE_TABLE"?"ابتدا سفارش‌گیری QR را غیرفعال کنید.":"تغییر وضعیت میز انجام نشد.");}
+        finally{unlockRow(button,button.dataset.tableStatus);}
       }));
       host.querySelectorAll("[data-table-rotate]").forEach(button=>button.addEventListener("click",async()=>{
         if(!window.confirm(t("QR قبلی و نشست‌های فعال این میز باطل می‌شوند. ادامه می‌دهید؟")))return;
+        invalidateRowQr(button);
         button.disabled=true;opsMessage("");
         try{
           await window.RomanoAPI.rotateTableQr(selected,button.dataset.tableRotate);
           if(select.value===selected){await refreshTables();opsMessage("QR قبلی باطل شد. کد جدید را چاپ کنید.");}
         }catch{opsMessage("باطل‌کردن QR انجام نشد.");}
-        finally{button.disabled=false;}
+        finally{unlockRow(button,button.dataset.tableRotate);}
       }));
     } catch { if (version===tableVersion) host.textContent=t("عملیات انجام نشد."); }
   }
@@ -368,7 +405,7 @@
     const form=event.currentTarget;
     const button=form.querySelector("button");
     const branchId=document.querySelector("#ops-branch")?.value;
-    if(!window.RomanoAPI?.enabled||!branches.some(item=>item.id===branchId))return;
+    if(button.disabled||!canManageTables||!window.RomanoAPI?.enabled||!branches.some(item=>item.id===branchId))return;
     button.disabled=true;opsMessage("");
     try {
       const input=new FormData(form);
@@ -377,21 +414,21 @@
         name:String(input.get("tableName")||"").trim()
       });
       form.reset();await refreshTables();opsMessage("میز ایجاد شد.");
-    }catch{opsMessage("عملیات انجام نشد.");}
-    finally{button.disabled=false;}
+    }catch(error){opsMessage(error?.code==="TABLE_CODE_EXISTS"?"کد میز تکراری است.":"عملیات انجام نشد.");}
+    finally{button.disabled=!canManageTables;}
   }
 
   async function saveOrderingStatus() {
     const branchId=document.querySelector("#ops-branch")?.value;
     const enabled=document.querySelector("#ops-qr-enabled")?.checked===true;
-    if(!window.RomanoAPI?.enabled||!branches.some(item=>item.id===branchId))return;
     const button=document.querySelector("#ops-save-branch");
+    if(button.disabled||!canManageTables||!window.RomanoAPI?.enabled||!branches.some(item=>item.id===branchId))return;
     button.disabled=true;opsMessage("");
     try{
       await window.RomanoAPI.branchSettings(branchId,{qrOrderingEnabled:enabled});
       await loadBranches();opsMessage("وضعیت ذخیره شد.");
-    }catch{opsMessage("عملیات انجام نشد.");}
-    finally{button.disabled=false;}
+    }catch(error){opsMessage(error?.code==="QR_ORDERING_NOT_READY"?"برای سفارش QR، قیمت‌ها و دست‌کم یک میز فعال لازم است.":"عملیات انجام نشد.");}
+    finally{button.disabled=!canManageTables;}
   }
 
   function init() {
@@ -400,7 +437,11 @@
     updateSoundButton();
     document.querySelectorAll("[data-order-filter]").forEach((button) => button.addEventListener("click", () => {
       filter = button.dataset.orderFilter;
-      document.querySelectorAll("[data-order-filter]").forEach((item) => item.classList.toggle("is-active", item === button));
+      document.querySelectorAll("[data-order-filter]").forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle("is-active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
       render();
     }));
     document.addEventListener("romano:language-changed", () => { render(); syncBranchManagement(); updateSoundButton(); });

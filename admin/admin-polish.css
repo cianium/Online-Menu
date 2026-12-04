@@ -467,6 +467,7 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .admin-context-strip .admin-status-chip { display:flex; min-height:32px; align-items:center; gap:6px; padding:4px 8px; max-width:100%; }
 .admin-context-strip .admin-status-copy { white-space:normal; overflow-wrap:anywhere; }
 .admin-context-strip .admin-mode-banner[hidden] { display:none; }
+.admin-context-strip .admin-mode-banner:not([hidden]) + .admin-status-chip[data-status="local"] { display:none; }
 .sidebar-footer .admin-logout-button { width:100%; min-height:44px; justify-content:center; margin-block-end:8px; }
 .sidebar-footer .admin-logout-button span:last-child { display:inline; }
 @media(max-width:760px){ .admin-header-compact .mobile-menu-button { display:flex; } .admin-header-compact .header-actions { justify-content:flex-end; } .admin-content { padding-block-start:16px; } }

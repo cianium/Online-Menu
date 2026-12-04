@@ -24,6 +24,18 @@ begin
   if not exists(select 1 from public.table_session_tokens where token_hash=repeat('a',64) and revoked_at is not null) then
     raise exception 'QR rotation failed to revoke token';
   end if;
+  perform public.romano_set_qr_ordering(v_restaurant,v_branch,true);
+  begin
+    perform public.romano_configure_table(v_restaurant,v_branch,v_table,false,false);
+    raise exception 'Last active table was disabled while QR ordering was enabled';
+  exception when object_not_in_prerequisite_state then
+    null;
+  end;
+  update public.branches set auto_accept_qr_orders=true where id=v_branch;
+  perform public.romano_set_qr_ordering(v_restaurant,v_branch,false);
+  if exists(select 1 from public.branches where id=v_branch and auto_accept_qr_orders) then
+    raise exception 'Turning off QR ordering left auto-accept enabled';
+  end if;
   v_response:=public.romano_configure_table(v_restaurant,v_branch,v_table,false,false);
   if v_response->>'active'<>'false' or v_response->>'qrVersion'<>'2' then
     raise exception 'Disable table changed QR version unexpectedly: %',v_response;

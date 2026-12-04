@@ -3,11 +3,18 @@
  "use strict";
  const model=window.RomanoDemoMembers;
  const entryUrl=new URL(document.currentScript.src),initialQuery=new URLSearchParams(location.search);
- const phoneLaunch=initialQuery.get('login')==='1'||(initialQuery.has('qr')&&initialQuery.get('qr')!=='demo');
+ const phoneLaunch=['1','admin'].includes(initialQuery.get('login'))||(initialQuery.has('qr')&&initialQuery.get('qr')!=='demo');
  let phoneLoading=false;
  function loadPhoneEntry(){
   if(phoneLoading||menuDataMode!=='public'||window.RomanoPublicAPI.standalone)return;
   phoneLoading=true;
+  if(!document.getElementById('connected-auth-style')){
+   const style=document.createElement('link');
+   style.id='connected-auth-style';
+   style.rel='stylesheet';
+   style.href=new URL('../css/phone-auth.css',entryUrl).href;
+   document.head.append(style);
+  }
   const script=document.createElement('script'),url=new URL('phone-auth.js',entryUrl);
   if(entryUrl.searchParams.has('v'))url.searchParams.set('v',entryUrl.searchParams.get('v'));
   script.src=url.href;

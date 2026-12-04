@@ -115,6 +115,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
       // An account created since this challenge started must not be elevated or renamed.
       if(user&&(!user.active||row.invite_digest||row.display_name))return {error:'code'};
       if(!user){
+        if(request.body?.adminOnly===true&&!row.invite_digest)return {error:'code'};
         if(!row.display_name)return {error:'code'};
         let invitation;
         if(row.invite_digest){
@@ -127,8 +128,9 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
           await client.query('update phone_auth_invites set consumed_at=now() where digest=$1',[row.invite_digest]);
         }
       }
-      await client.query('update phone_auth_challenges set consumed_at=now() where digest=$1',[digest]);
       const admin=(await client.query('select 1 from restaurant_memberships where user_id=$1 limit 1',[user.id])).rowCount>0;
+      await client.query('update phone_auth_challenges set consumed_at=now() where digest=$1',[digest]);
+      if(request.body?.adminOnly===true&&!admin)return {error:'code'};
       const session=await issueSession(client,user,request);
       return {session,user,role:admin?'admin':'customer'};
     });

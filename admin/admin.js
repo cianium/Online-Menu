@@ -331,7 +331,7 @@ async function bootAdmin() {
         if (available && (!session?.user || !session?.membership)) {
             if (await window.RomanoAPI.phoneAuthStatus() && new URLSearchParams(location.search).get('recovery')!=='1') {
                 const destination = new URL('../',location.href);
-                if (!session?.user) destination.searchParams.set('login','1');
+                destination.searchParams.set('login','admin');
                 location.replace(destination.href); return;
             }
             setGateOpen(true); return;
@@ -654,8 +654,8 @@ function initializeNavigation() {
 
                 button.addEventListener(
                     "click",
-                    () => {
-
+                    event => {
+                        if (button.matches("a")) event.preventDefault();
                         navigateTo(
                             button.dataset.pageTarget
                         );
@@ -747,8 +747,12 @@ function navigateTo(page) {
         window.ROMANO_ADMIN_I18N.translate(titles[page]);
 
 
-    closeSidebar();
-    if (changedPage) window.scrollTo(0, 0);
+    const drawerOpen = DOM.sidebar?.classList.contains("is-open");
+    closeSidebar(!changedPage);
+    if (changedPage) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        if (drawerOpen) document.querySelector("#admin-content").focus({ preventScroll: true });
+    }
     document.dispatchEvent(new CustomEvent("romano:admin-page-changed", { detail: { page } }));
 
 }
@@ -779,7 +783,13 @@ function initializeSidebar() {
         closeSidebar
     );
 
-    window.addEventListener("resize", () => { if (innerWidth >= 1000 && DOM.sidebar?.classList.contains("is-open")) closeSidebar(); });
+    const desktop = matchMedia("(min-width: 1000px)");
+    const sync = () => {
+        if (desktop.matches) closeSidebar(false);
+        syncSidebarAccessibility();
+    };
+    desktop.addEventListener("change", sync);
+    sync();
     document.addEventListener("keydown", event => {
         if (event.key === "Tab" && DOM.sidebar?.classList.contains("is-open") && innerWidth < 1000 && !document.querySelector("dialog[open]")) {
             const controls = [...DOM.sidebar.querySelectorAll("button:not(:disabled), a[href]")].filter(el => el.getClientRects().length);
@@ -798,6 +808,14 @@ function initializeSidebar() {
 }
 
 
+function syncSidebarAccessibility() {
+    const open = DOM.sidebar.classList.contains("is-open");
+    const hidden = innerWidth < 1000 && !open;
+    DOM.sidebar.inert = hidden;
+    DOM.sidebar.setAttribute("aria-hidden", String(hidden));
+    DOM.mobileMenuButton?.setAttribute("aria-expanded", String(open));
+}
+
 function openSidebar() {
 
     if (innerWidth >= 1000 || DOM.sidebar?.classList.contains("is-open")) return;
@@ -811,21 +829,17 @@ function openSidebar() {
         "is-visible"
     );
 
-    DOM.mobileMenuButton?.setAttribute(
-        "aria-expanded",
-        "true"
-    );
-    DOM.sidebar.inert = false;
-    DOM.sidebar.setAttribute("aria-hidden", "false");
+    syncSidebarAccessibility();
     DOM.sidebar.setAttribute("role", "dialog");
     DOM.sidebar.setAttribute("aria-modal", "true");
     document.querySelector(".admin-main").inert = true;
-    DOM.sidebarClose?.focus();
+    document.body.classList.add("admin-drawer-open");
+    DOM.sidebarClose?.focus({ preventScroll: true });
 
 }
 
 
-function closeSidebar() {
+function closeSidebar(restoreFocus = true) {
     if (!DOM.sidebar?.classList.contains("is-open")) return;
     document.querySelector(".admin-main").inert = false;
     DOM.sidebar.removeAttribute("role");
@@ -839,14 +853,12 @@ function closeSidebar() {
         "is-visible"
     );
 
-    DOM.mobileMenuButton?.setAttribute(
-        "aria-expanded",
-        "false"
-    );
+    document.body.classList.remove("admin-drawer-open");
+    syncSidebarAccessibility();
 
     const target = sidebarPreviousFocus;
     sidebarPreviousFocus = null;
-    requestAnimationFrame(() => target?.focus?.());
+    if (restoreFocus !== false) target?.focus?.({ preventScroll: true });
 
 }
 
@@ -1537,7 +1549,7 @@ function openProductModal(productId = null) {
         "false"
     );
 
-    requestAnimationFrame(() => DOM.productModal.querySelector("[data-close-modal]")?.focus());
+    requestAnimationFrame(() => DOM.productModal.querySelector("button[data-close-modal]")?.focus({ preventScroll: true }));
 
     document.body.style.overflow =
         "hidden";
@@ -2042,7 +2054,7 @@ function openCategoryModal(categoryId = null) {
         "false"
     );
 
-    requestAnimationFrame(() => DOM.categoryModal.querySelector("[data-close-category-modal]")?.focus());
+    requestAnimationFrame(() => DOM.categoryModal.querySelector("button[data-close-category-modal]")?.focus({ preventScroll: true }));
 
     document.body.style.overflow =
         "hidden";

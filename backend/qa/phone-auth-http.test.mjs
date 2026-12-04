@@ -76,6 +76,13 @@ test('Connected phone entry: OTP, invite and authorization boundaries',async()=>
   const login=await returning.post(route('start'),{phone});
   assert.equal(login.status,200);
   assert.equal((await returning.post(route('verify'),{challenge:login.data.challenge,code:codeFor(phone)})).data.user.id,verified.data.user.id);
+  // A verified customer phone cannot create a session in the management flow.
+  const management=browser();await management.init();
+  await pool.query("update phone_auth_challenges set created_at=now()-interval '61 seconds' where phone=$1",[phone]);
+  const customerChallenge=await management.post(route('start'),{phone});
+  assert.equal(customerChallenge.status,200);
+  assert.equal((await management.post(route('verify'),{challenge:customerChallenge.data.challenge,code:codeFor(phone),adminOnly:true})).status,401);
+  assert.equal((await management.get('/auth/me')).data,null);
   // Invitation is bound to the intended phone, consumed only after OTP.
   const admin=browser(),staffPhone='+989123450002',key=await invite(staffPhone);await admin.init();
   assert.equal((await admin.post(route('enroll-admin'),{phone:staffPhone,name:'No key'})).status,400);
@@ -101,7 +108,7 @@ test('Connected phone entry: OTP, invite and authorization boundaries',async()=>
   const staffLogin=browser();await staffLogin.init();
   assert.deepEqual((await staffLogin.post(route('lookup'),{phone:staffPhone})).data,{needsName:false});
   const staffAgain=await staffLogin.post(route('start'),{phone:staffPhone});assert.equal(staffAgain.status,200);
-  const staffVerified=await staffLogin.post(route('verify'),{challenge:staffAgain.data.challenge,code:codeFor(staffPhone)});
+  const staffVerified=await staffLogin.post(route('verify'),{challenge:staffAgain.data.challenge,code:codeFor(staffPhone),adminOnly:true});
   assert.equal(staffVerified.data.role,'admin');assert.equal(staffVerified.data.user.id,authenticated.data.user.id);
   // Failed delivery cannot create a user or return a challenge.
   const failed=browser();await failed.init();rejectDelivery=true;

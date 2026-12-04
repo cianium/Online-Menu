@@ -43,7 +43,7 @@ test('Settings reset and draft preview are local, all new labels translate and u
  assert.equal((html.match(/fieldset class="settings-group"/g)||[]).length,2);
  assert.match(html,/id="settings-validation" role="status"/);assert.match(html,/id="settings-reset"/);
  assert.match(script,/comment\.textContent=review\.comment/);assert.match(script,/loyalty-message-preview'\)\.textContent=message/);
- assert.match(script,/baseline!==expectedBaseline/);assert.match(script,/localStorage\.getItem\(ruleKey\)!==baseline/);assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|\.innerHTML\s*=/);
+ assert.match(script,/baseline!==expectedBaseline/);assert.match(script,/localStorage\.getItem\(ruleKey\)!==expected/);assert.match(script,/navigator\.locks\.request\(ruleKey,commit\)/);assert.doesNotMatch(script,/\bfetch\s*\(|XMLHttpRequest|\.innerHTML\s*=/);
  for(const key of ['هویت رستوران','راه‌های ارتباطی','پیش‌نمایش متن پیامک','تنظیمات پیامکی','نظر تغییر کرده است؛ دوباره بررسی کنید.','بر اساس حداکثر ۱۰۰ سفارش اخیر']){
   const translations=['fa','en','tr','ar'].map(lang=>{const window={};vm.runInNewContext(read('admin/admin-i18n.js'),{window,localStorage:{getItem:()=>lang},document:{addEventListener(){}}});return window.ROMANO_ADMIN_I18N.get(key);});assert.equal(new Set(translations).size,4,key);
  }

@@ -19,7 +19,7 @@
 .ops-qr-result{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;background:#fff;color:#142b2a;border-radius:14px;text-align:center;direction:rtl}
 .ops-qr-result h3{margin:0;font-size:20px;color:#142b2a}
 .ops-qr-result p{margin:0;color:#344c49;font-size:13px}
-.ops-qr-result .ops-qr-image{display:flex;justify-content:center;align-items:center;max-width:100%}
+.ops-qr-result .ops-qr-image{display:flex;justify-content:center;align-items:center;max-width:100%;padding:20px;background:#fff;box-sizing:border-box}
 .ops-qr-result .ops-qr-image img,.ops-qr-result .ops-qr-image canvas{max-width:100%;height:auto}
 .ops-qr-result input{width:100%;max-width:420px;direction:ltr;unicode-bidi:plaintext;color:#142b2a}
 .ops-qr-buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -31,7 +31,8 @@
   #ops-tables .ops-qr-result,#ops-tables .ops-qr-result *{visibility:visible!important}
   #ops-tables .ops-qr-result{position:fixed!important;inset:0 auto auto 0!important;width:100%!important;margin:0!important;padding:24px!important;border:0!important;box-shadow:none!important;min-height:unset!important}
   #ops-tables .ops-qr-result input,#ops-tables .ops-qr-buttons{display:none!important}
-  #ops-tables .ops-qr-image img{display:block!important}
+  #ops-tables .ops-qr-image img[src]{display:block!important}
+  #ops-tables .ops-qr-image:has(img[src]) canvas{display:none!important}
 }
 
 .orders-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -42,7 +43,7 @@
 .sample-order-ticket .order-ticket-footer strong{font-size:16px}
 @media(max-width:700px){.orders-toolbar{width:100%}.orders-toolbar button{flex:1 1 165px}}
 
-#demo-tables[hidden],#demo-tables [hidden],#ops-branch[hidden],#gateway-branch[hidden]{display:none!important}
+#demo-tables[hidden],#demo-tables [hidden],#ops-branch[hidden],#gateway-branch[hidden],#ops-ordering-form[hidden],#create-table-form[hidden]{display:none!important}
 #demo-tables .sample-table-field:not([hidden]){display:grid;gap:6px;margin-block-start:16px}
 #demo-tables select{min-height:44px;width:100%;min-width:0}
 #demo-tables .gateway-settings-form{align-items:end}
@@ -64,3 +65,16 @@
 #sms-settings .sms-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 #sms-settings .sms-actions button{flex:1 1 150px;min-height:44px}
 #sms-settings p{overflow-wrap:anywhere;line-height:1.6}
+
+.ops-table-info,.ops-table-actions,.gateway-settings-form label{min-width:0}
+.ops-table-info{overflow-wrap:anywhere}
+.ops-table-actions button,#sms-settings .sms-actions button{white-space:normal;overflow-wrap:anywhere}
+
+
+@media (max-width: 700px) {
+  .orders-filters { flex-wrap:wrap; overflow:visible; }
+  .orders-filters button { flex:1 1 72px; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+  .order-next,.ops-table button,.gateway-check { min-height:44px; }
+  .gateway-settings-form :is(input:not([type="checkbox"]),select) { font-size:16px; }
+  .order-ticket-footer { flex-wrap:wrap; }
+}

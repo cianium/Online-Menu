@@ -80,6 +80,13 @@ async function check(name, action) { await action(); results.push(name); console
       await page.locator('.connect-inbox-back').click();
       assert.equal(await row.isVisible(),true);
       assert.equal(await row.evaluate(n=>document.activeElement===n),true);
+      await row.click();
+      const conversationTitle=page.locator('#connect-inbox-conversation-title');
+      await conversationTitle.waitFor();
+      await page.waitForFunction(()=>document.activeElement?.id==='connect-inbox-conversation-title');
+      const detailBox=await conversationTitle.boundingBox();
+      assert.ok(detailBox.y>=0&&detailBox.y+detailBox.height<844);
+      await page.locator('.connect-inbox-back').click();
       await page.locator('.connect-inbox-toolbar input').fill('no matching conversation');
       assert.equal(await row.count(),0);
       await page.locator('.connect-inbox-toolbar input').fill('');
@@ -182,7 +189,7 @@ await check('Order filter group accessible name is localized in all four languag
   assert.equal(await page.locator('.orders-filters').getAttribute('aria-label'), expected[lang]);
  }
 });
-  await check('4 languages × 9 widths × 6 admin pages: direction and horizontal overflow', async () => {
+  await check('4 languages × 9 widths × 7 admin pages: direction and horizontal overflow', async () => {
     for (const lang of ['en','tr','ar','fa']) {
       await page.evaluate(lang => window.ROMANO_ADMIN_I18N.setLanguage(lang), lang);
       assert.equal(await page.getAttribute('html','dir'), ['fa','ar'].includes(lang) ? 'rtl' : 'ltr');
@@ -250,6 +257,34 @@ await check('Order filter group accessible name is localized in all four languag
       await page.waitForFunction(()=>document.activeElement.id==='mobile-menu-button');
     }
   });
+  await check('Short landscape navigation and modal keep focus and actions reachable',async()=>{
+    await page.setViewportSize({width:844,height:390});
+    await page.evaluate(()=>{ROMANO_ADMIN_I18N.setLanguage('fa');navigateTo('dashboard');});
+    const nav=page.locator('.admin-bottom-nav');
+    assert.ok((await nav.boundingBox()).height<=64);
+    await page.locator('#mobile-menu-button').click();
+    assert.equal(await nav.isVisible(),false);
+    assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).overflow),'hidden');
+    await page.locator('#sidebar [data-page="products"]').click();
+    assert.equal(await page.locator('#sidebar').evaluate(n=>n.inert),true);
+    assert.equal(await page.locator('#admin-content').evaluate(n=>document.activeElement===n),true);
+    assert.equal(await page.evaluate(()=>scrollY),0);
+    await page.locator('#add-product-button').click();
+    const modal=page.locator('#product-modal');
+    const close=modal.locator('button[data-close-modal]').first();
+    await page.waitForFunction(()=>document.activeElement?.matches('#product-modal button[data-close-modal]'));
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await modal.locator('button[type=submit]').evaluate(n=>document.activeElement===n),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await close.evaluate(n=>document.activeElement===n),true);
+    await close.click();
+    assert.equal(await modal.isVisible(),false);
+    await page.locator('#mobile-menu-button').click();
+    await page.setViewportSize({width:1000,height:650});
+    await page.waitForFunction(()=>!document.querySelector('.admin-main').inert&&!document.body.classList.contains('admin-drawer-open'));
+    assert.equal(await page.locator('#sidebar').evaluate(n=>n.inert),false);
+    await page.setViewportSize({width:390,height:844});
+  });
   await check('Local rule drafts create, edit, toggle, persist and delete without sending SMS', async () => {
     await page.evaluate(()=>{ROMANO_ADMIN_I18N.setLanguage('en');navigateTo('loyalty');});
     await page.locator('#loyalty-add').click();
@@ -269,6 +304,7 @@ await check('Order filter group accessible name is localized in all four languag
     await form.locator('[name=value]').fill('20');
     await form.locator('[type=submit]').click();
     await page.locator('[data-rule-action=toggle]').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('online_menu_loyalty_drafts_v1:romano'))[0]?.enabled===true);
     await page.reload();
     await page.waitForFunction(()=>adminInitialized&&!document.querySelector('.admin-app').inert);
     await page.evaluate(()=>navigateTo('loyalty'));
@@ -493,6 +529,9 @@ await check('Order filter group accessible name is localized in all four languag
   // Mocked HTTP contract tests exercise frontend handling, not PostgreSQL or authorization.
   const remote={restaurant:{name:'Remote',currency:'TRY'},categories:[],products:[]};
   let writes=0,failSave=false,delaySave=0,uploads=0,branchPosts=0;
+  let qrVersion=1,releaseQr=null,canManageTables=true;
+  const sms={available:true,configured:true,checked:true,templateChecked:false,version:4,bodyId:12345,username:'qa',enabled:false};
+  const smsCalls=[];
   await context.route('**/api/v1/**',async route=>{
     const u=new URL(route.request().url());let data;
     if(u.pathname.endsWith('/auth/me'))data={user:{id:'u'},membership:{restaurant_id:'test',role:'manager'}};
@@ -500,9 +539,18 @@ await check('Order filter group accessible name is localized in all four languag
     else if(u.pathname.endsWith('/admin/data'))data=remote;
     else if(u.pathname.endsWith('/admin/branches')){
       if(route.request().method()==='POST')branchPosts++;
-      data={branches:[{id:'existing',name:'Configured restaurant',qr_ordering_enabled:true}]};
+      data={canManageTables,branches:[{id:'existing',name:'Configured restaurant',qr_ordering_enabled:true}]};
     }
-    else if(u.pathname.endsWith('/admin/branches/existing/tables'))data={tables:[{id:'t1',code:'T1',display_name:'Table 1',active:true}]};
+    else if(u.pathname.endsWith('/admin/branches/existing/tables'))data={tables:[{id:'t1',code:'T1',display_name:'Table 1',active:true,qr_version:qrVersion}]};
+    else if(u.pathname.endsWith('/tables/t1/qr')){
+      data={qrVersion,qrUrl:'https://example.test/?qr=sample-v'+qrVersion};
+      await new Promise(resolve=>{releaseQr=resolve;});
+    }
+    else if(u.pathname.endsWith('/tables/t1/rotate'))data={table:{id:'t1',qrVersion:++qrVersion}};
+    else if(u.pathname.endsWith('/admin/sms-settings'))data={...sms};
+    else if(u.pathname.endsWith('/sms-settings/test-template')){
+      smsCalls.push(route.request().postDataJSON());sms.templateChecked=true;sms.version++;data={...sms};
+    }
     else if(u.pathname.endsWith('/admin/media')){uploads++;data={url:'/uploads/test.png'};}
     else if(u.pathname.endsWith('/admin/snapshot')){
       writes++;if(delaySave)await new Promise(r=>setTimeout(r,delaySave));
@@ -528,6 +576,41 @@ await check('Order filter group accessible name is localized in all four languag
     assert.equal(await page.locator('#gateway-branch').inputValue(),'existing');
     assert.equal(await page.locator('#gateway-settings-form button').isEnabled(),true);
     assert.equal(branchPosts,0);
+  });
+  await check('QR rotation discards a pending preview and read-only users see table information only',async()=>{
+    const action=page.locator('[data-table-qr="t1"]');
+    await action.click();
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('[data-table-rotate="t1"]').click();
+    await page.waitForFunction(()=>document.querySelector('#ops-message').textContent.includes('QR'));
+    assert.equal(typeof releaseQr,'function');
+    releaseQr();
+    assert.equal(await page.locator('#ops-tables .ops-qr-result').count(),0);
+    releaseQr=null;
+    await action.click();
+    for(let i=0;!releaseQr&&i<20;i++)await new Promise(resolve=>setTimeout(resolve,25));
+    assert.equal(typeof releaseQr,'function');releaseQr();
+    await page.locator('#ops-tables .ops-qr-result').waitFor();
+    assert.equal(await page.locator('#ops-tables .ops-qr-result input').inputValue(),'https://example.test/?qr=sample-v2');
+    canManageTables=false;
+    await page.reload();await page.waitForFunction(()=>adminInitialized&&!document.querySelector('.admin-app').inert);
+    await page.evaluate(()=>navigateTo('settings'));
+    await page.getByText('Table 1',{exact:true}).waitFor();
+    assert.equal(await action.count(),0);
+    assert.equal(await page.locator('#create-table-form').isHidden(),true);
+    canManageTables=true;
+  });
+  await check('SMS activation waits for a successful owner template test',async()=>{
+    await page.evaluate(()=>ROMANO_ADMIN_I18N.setLanguage('en'));
+    const settings=page.locator('#sms-settings');
+    const activate=settings.getByRole('button',{name:'Enable SMS'});
+    await activate.waitFor();
+    assert.equal(await activate.isDisabled(),true);
+    await settings.getByRole('button',{name:'Test template delivery'}).click();
+    await settings.getByText('Meli Payamak accepted the test message. Check the phone for delivery.').waitFor();
+    assert.equal(await activate.isEnabled(),true);
+    assert.deepEqual(smsCalls,[{version:4}]);
+    await page.evaluate(()=>ROMANO_ADMIN_I18N.setLanguage('fa'));
   });
   await check('Server failure keeps category form and rolls back state; retry saves once',async()=>{
     await page.evaluate(()=>navigateTo('categories'));
