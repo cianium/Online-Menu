@@ -329,7 +329,7 @@ async function bootAdmin() {
             if(!demoAdminSignedIn()){setGateOpen(true);return;}
         }
         if (available && (!session?.user || !session?.membership)) {
-            if (await window.RomanoAPI.phoneAuthStatus() && new URLSearchParams(location.search).get('recovery')!=='1') {
+            if (await window.RomanoAPI.adminAuthStatus() || (await window.RomanoAPI.phoneAuthStatus() && new URLSearchParams(location.search).get('recovery')!=='1')) {
                 const destination = new URL('../',location.href);
                 destination.searchParams.set('login','admin');
                 location.replace(destination.href); return;

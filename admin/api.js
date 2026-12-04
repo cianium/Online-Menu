@@ -67,6 +67,7 @@
     detect,
     csrf,
     me: () => request("/auth/me"),
+    adminAuthStatus: async () => { try { return (await request('/auth/admin/status'))?.enabled === true; } catch (error) { if(error.status===404)return false; throw error; } },
     phoneAuthStatus: async () => { try { return (await request("/auth/phone/status"))?.enabled === true; } catch (error) { if([401,403,404].includes(error.status))return false; throw error; } },
     login: async (email, password) => {
       await csrf();
