@@ -58,7 +58,8 @@ test('Owner registration is single-use, MFA is mandatory, recovery codes cannot 
   assert.equal((await guest.post(path('login'),{identifier:email,password:'wrong-password-2026',code:recovery})).status,401);
   assert.equal((await guest.post(path('login'),{identifier:phone,password,code:recovery})).status,200);
   assert.equal((await guest.get('/auth/me')).data.membership.role,'owner');
-  await guest.post('/auth/logout',{});
+  assert.equal((await guest.post('/auth/logout',{})).status,200);
+  await guest.init();
   assert.equal((await guest.post(path('login'),{identifier:'qa.owner',password,code:recovery})).status,401);
   const next=ownerTotpAt(started.data.secret,Math.floor(Date.now()/30000)+1);
   assert.equal((await guest.post(path('login'),{identifier:'qa.owner',password,code:next})).status,200);
