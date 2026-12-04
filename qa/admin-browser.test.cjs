@@ -36,6 +36,11 @@ async function check(name, action) { await action(); results.push(name); console
     }
     await page.locator('#admin-gate-email').fill('demo-admin');
     await page.locator('#admin-gate-password').fill('wrong-password');
+    const reveal=page.locator('#admin-gate-show-password');
+    await reveal.check();
+    assert.equal(await page.locator('#admin-gate-password').getAttribute('type'),'text');
+    await reveal.uncheck();
+    assert.equal(await page.locator('#admin-gate-password').getAttribute('type'),'password');
     await page.locator('#admin-gate-submit').click();
     assert.equal(await page.locator('#admin-gate-error').isVisible(),true);
     assert.equal(await page.locator('.admin-app').evaluate(n=>n.inert),true);
@@ -43,6 +48,81 @@ async function check(name, action) { await action(); results.push(name); console
     await loginDemoAdmin(page);
   });
   await check('Local demo boot and seed catalog', async () => assert.equal(await page.evaluate(() => state.products.length), 21));
+  await check('Connected owner enrollment, Authenticator and recovery-code UI in four locales',async()=>{
+    const ctx=await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce'});
+    try{
+      const p=await ctx.newPage(),ownerErrors=[],calls=[];
+      p.on('pageerror',e=>ownerErrors.push(String(e)));
+      const secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',token='x'.repeat(43),password='qa-Strong-Owner-password-2026';
+      const codes=Array.from({length:8},(_,i)=>'AAAA'+i+'-BBBBB-CCCCC-DDDDD');
+      let enrolled=false,authenticated=false;
+      await ctx.route('**/api/v1/**',async route=>{
+        const req=route.request(),url=new URL(req.url()),name=url.pathname.split('/api/v1')[1],body=req.method()==='POST'?req.postDataJSON():null;
+        let data=null,status=200,error=null;
+        if(name==='/auth/me')data=authenticated?{user:{id:'qa-owner'},membership:{restaurant_id:'qa',role:'owner'}}:null;
+        else if(name==='/auth/owner/status')data={enabled:true,enrolled,enrollmentReady:!enrolled};
+        else if(name==='/auth/phone/status')data={enabled:true};
+        else if(name==='/auth/csrf')data={csrfToken:'qa-csrf'};
+        else if(name==='/auth/owner/enroll'){
+          calls.push({name,body});assert.equal(req.headers()['x-csrf-token'],'qa-csrf');
+          if(body.licenseKey!=='x'.repeat(43)){status=401;error={code:'OWNER_AUTH_DENIED'};}
+          else data={token,secret,otpauthUri:'otpauth://totp/RAMEN:qa.owner?secret='+secret+'&issuer=RAMEN',expiresIn:600};
+        }else if(name==='/auth/owner/confirm'){
+          calls.push({name,body});
+          if(body.code!=='123456'){status=401;error={code:'OWNER_AUTH_DENIED'};}
+          else{assert.equal(body.token,token);enrolled=authenticated=true;data={authenticated:true,csrfToken:'qa-csrf-next',recoveryCodes:codes};}
+        }else if(name==='/auth/owner/login'){
+          calls.push({name,body});assert.equal(body.identifier,'qa.owner');assert.equal(body.password,password);
+          if(body.code!==codes[0]){status=401;error={code:'OWNER_AUTH_DENIED'};}
+          else{authenticated=true;data={authenticated:true,csrfToken:'qa-csrf-next'};}
+        }else if(name==='/admin/data')data={restaurant:{name:'QA',currency:'IRR'},categories:[],products:[]};
+        else{status=404;error={code:'NOT_FOUND'};}
+        await route.fulfill({status,contentType:'application/json',body:JSON.stringify({data,error})});
+      });
+      await p.goto(base+'/admin/?setup=1');
+      const panel=p.locator('.ramen-owner-auth');
+      await panel.waitFor({state:'visible'});
+      const heading=panel.locator('h1'),submit=panel.locator('form button[type=submit]');
+      for(const lang of ['fa','ar','tr','en']){
+        await panel.locator('select').selectOption(lang);
+        assert.equal(await p.locator('html').getAttribute('dir'),['fa','ar'].includes(lang)?'rtl':'ltr');
+        assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+        assert.ok((await submit.boundingBox()).height>=48);
+      }
+      assert.equal(await heading.innerText(),'Owner registration');
+      await panel.locator('input[name=username]').fill('qa.owner');
+      await panel.locator('input[name=identifier]').fill('owner@example.test');
+      await panel.locator('input[name=licenseKey]').fill('z'.repeat(43));
+      await panel.locator('input[name=password]').fill(password);
+      await panel.locator('input[name=passwordConfirm]').fill(password);
+      await submit.click();await panel.locator('[role=alert]').waitFor();
+      assert.equal(await panel.locator('[role=alert]').innerText(),'Invalid credentials or verification code.');
+      await panel.locator('input[name=licenseKey]').fill('x'.repeat(43));
+      await submit.click();await panel.locator('.ramen-owner-secret').waitFor();
+      assert.equal(await panel.locator('.ramen-owner-secret').innerText(),secret);
+      assert.equal(await panel.locator('input[name=password],input[name=licenseKey]').count(),0);
+      assert.equal(await panel.locator('.ramen-owner-qr').count(),1);
+      await panel.locator('input[name=code]').fill('000000');await submit.click();await panel.locator('[role=alert]').waitFor();
+      await panel.locator('input[name=code]').fill('۱۲۳۴۵۶');await submit.click();await panel.locator('.ramen-owner-recovery').waitFor();
+      assert.equal(await panel.locator('.ramen-owner-recovery code').count(),8);
+      assert.equal(await panel.locator('.ramen-owner-secret').count(),0);
+      const enter=panel.getByRole('button',{name:'Enter management',exact:true});assert.equal(await enter.isDisabled(),true);
+      await panel.locator('input[type=checkbox]').check();assert.equal(await enter.isEnabled(),true);
+      await enter.click();await p.waitForURL(url=>!url.search&&url.pathname.endsWith('/admin/'));
+      authenticated=false;
+      await p.reload();await panel.waitFor({state:'visible'});
+      assert.equal(await heading.innerText(),'Admin sign in');
+      await panel.locator('input[name=identifier]').fill('qa.owner');await panel.locator('input[name=password]').fill(password);
+      await submit.click();await panel.locator('input[name=code]').waitFor();
+      await panel.getByRole('button',{name:'Use a recovery code',exact:true}).click();
+      await panel.locator('input[name=code]').fill(codes[0]);await submit.click();
+      await p.waitForFunction(()=>!document.querySelector('.admin-app').inert);
+      assert.equal(calls.filter(x=>x.name==='/auth/owner/enroll').length,2);
+      assert.equal(calls.filter(x=>x.name==='/auth/owner/confirm').length,2);
+      assert.equal(calls.filter(x=>x.name==='/auth/owner/login').length,1);
+      assert.deepEqual(ownerErrors,[]);
+    }finally{await ctx.close();}
+  });
   await check('Connect inbox receives local guest messages, replies, assigns and resolves',async()=>{
     const guest=await context.newPage();
     try{

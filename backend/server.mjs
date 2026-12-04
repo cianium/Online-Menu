@@ -22,6 +22,8 @@ import { createTranslator } from './lib/translator.mjs';
 import { createAutoTranslation } from './lib/auto-translate.mjs';
 import { phoneAuthConfig, registerPhoneAuth } from './lib/phone-auth.mjs';
 import { managedSms } from './lib/sms-settings.mjs';
+import { ownerAuthConfig, ownerFactorRequired, registerOwnerAuth } from './lib/owner-auth.mjs';
+const ownerAuth=ownerAuthConfig(process.env);
 const phoneAuth = phoneAuthConfig(process.env);
 
 assertProductionConfig(process.env);
@@ -322,6 +324,7 @@ if (!IS_VERCEL) {
   app.get('/sw.js', (_request, reply) => reply.header('Cache-Control', 'no-cache').sendFile('sw.js', root));
   app.get('/manifest.webmanifest', (_request, reply) => reply.type('application/manifest+json').sendFile('manifest.webmanifest', root));
   app.get('/admin', (_request, reply) => reply.redirect('/admin/'));
+  app.get('/setup', (_request, reply) => reply.redirect('/admin/?setup=1'));
 }
 
 app.setErrorHandler(sendError);
@@ -579,7 +582,7 @@ async function routes(api) {
   /* --- auth --- */
 
   const resolvePhoneConfig=managedSms({env:process.env,db,transaction:inTransaction,legacy:phoneAuth,adminRoute,audit,ok});
-  registerPhoneAuth(api,{config:phoneAuth,resolveConfig:resolvePhoneConfig,db,transaction:inTransaction,issueSession:async(client,user,request)=>{
+  const issueSession=async(client,user,request)=>{
     const token=randomToken(32),csrf=randomToken(24);
     const previous=request.cookies[SESSION_COOKIE];
     if(previous)await client.query('delete from sessions where session_hash=$1',[sha256(previous)]);
@@ -587,7 +590,9 @@ async function routes(api) {
     await client.query('delete from sessions where id in (select id from sessions where user_id=$1 order by created_at desc offset $2)',[user.id,MAX_SESSIONS_PER_USER-1]);
     await client.query('insert into sessions(user_id,session_hash,csrf_hash,expires_at) values($1,$2,$3,$4)',[user.id,sha256(token),sha256(csrf),new Date(Date.now()+SESSION_TTL*1000)]);
     return {csrf,setCookies(reply){reply.setCookie(SESSION_COOKIE,token,{...cookieBase,maxAge:SESSION_TTL});reply.setCookie(CSRF_COOKIE,csrf,{...csrfCookieBase,maxAge:SESSION_TTL});}};
-  }});
+  };
+  registerPhoneAuth(api,{config:phoneAuth,resolveConfig:resolvePhoneConfig,db,transaction:inTransaction,issueSession,canIssueSession:async(client,user)=>!await ownerFactorRequired(client.query.bind(client),user.id)});
+  registerOwnerAuth(api,{config:ownerAuth,db,transaction:inTransaction,issueSession,dummyHash:DUMMY_HASH,hashPassword:password=>argon2.hash(password,{type:argon2.argon2id}),verifyPassword:(hash,password)=>argon2.verify(hash,password).catch(()=>false)});
 
   api.get('/auth/csrf', async (request, reply) => {
     let token = request.cookies[CSRF_COOKIE];
@@ -612,6 +617,7 @@ async function routes(api) {
     if (!user?.active || !user.password_hash || !passwordOk) {
       return reply.code(401).send(fail('INVALID_CREDENTIALS', 'Email or password is incorrect.', request.id));
     }
+    if(await ownerFactorRequired(db,user.id))throw httpError(401,'Use the secure owner sign-in.','OWNER_AUTH_REQUIRED');
     if(activePhone.provider==='melipayamak'&&!(await listMemberships(user.id)).some(m=>m.role==='owner'))throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
     const token = randomToken(32);
     const csrf = randomToken(24);

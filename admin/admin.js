@@ -268,6 +268,10 @@ async function startAdmin() {
 function initializeAccessGate() {
     const form = document.querySelector("#admin-gate-form");
     if (!form) return;
+    const reveal = document.querySelector("#admin-gate-show-password");
+    const passwordInput = form.elements.password;
+    reveal?.addEventListener("change", () => { passwordInput.type = reveal.checked ? "text" : "password"; });
+    form.addEventListener("reset", () => { passwordInput.type = "password"; });
     const language = document.querySelector("#admin-gate-language");
     language.value = window.ROMANO_ADMIN_I18N.language;
     language.addEventListener("change",()=>window.ROMANO_ADMIN_I18N.setLanguage(language.value));
@@ -329,6 +333,13 @@ async function bootAdmin() {
             if(!demoAdminSignedIn()){setGateOpen(true);return;}
         }
         if (available && (!session?.user || !session?.membership)) {
+            const ownerStatus=await window.RomanoAPI.ownerAuthStatus();
+            if(ownerStatus?.enabled===true){
+                const staffPhoneEnabled=await window.RomanoAPI.phoneAuthStatus();
+                setGateOpen(true);
+                window.RamenOwnerAuth.open(ownerStatus,{staffPhoneEnabled});
+                return;
+            }
             if (await window.RomanoAPI.phoneAuthStatus() && new URLSearchParams(location.search).get('recovery')!=='1') {
                 const destination = new URL('../',location.href);
                 if (!session?.user) destination.searchParams.set('login','1');

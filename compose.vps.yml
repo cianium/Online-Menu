@@ -37,6 +37,8 @@ services:
       PHONE_AUTH_ENABLED: "false"
       PHONE_AUTH_SECRET: ${PHONE_AUTH_SECRET:?Set a unique OTP secret}
       PHONE_AUTH_SMS_CONFIG_KEY: ${PHONE_AUTH_SMS_CONFIG_KEY:?Set a separate encryption key}
+      RAMEN_OWNER_AUTH_KEY: ${RAMEN_OWNER_AUTH_KEY:-}
+      RAMEN_OWNER_SETUP_KEY_HASH: ${RAMEN_OWNER_SETUP_KEY_HASH:-}
     ports:
       - "127.0.0.1:${RAMEN_LOCAL_PORT:-3103}:3000"
     volumes:

@@ -78,3 +78,23 @@ jobs:
       - run: npm --prefix backend ci
       - run: npm run backend:migrate
       - run: node --test backend/qa/phone-auth-http.test.mjs
+      - name: Create isolated owner-auth database
+        working-directory: backend
+        run: >-
+          node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); try { await c.query('create database owner_auth_qa'); } finally { await c.end(); }"
+      - name: Owner enrollment and MFA HTTP contract
+        env:
+          DATABASE_URL: postgres://postgres:qa-password@127.0.0.1:5432/owner_auth_qa
+          OWNER_AUTH_TEST_DATABASE: isolated-ci
+        run: |
+          npm run backend:migrate
+          node --test backend/qa/owner-auth-http.test.mjs
+      - name: Catalog-only seed preserves existing owner and blocks legacy bootstrap
+        env:
+          DATABASE_URL: postgres://postgres:qa-password@127.0.0.1:5432/owner_auth_qa
+        run: |
+          export RAMEN_OWNER_AUTH_KEY=$(openssl rand -hex 32)
+          export RAMEN_OWNER_SETUP_KEY_HASH=$(openssl rand -hex 32)
+          RAMEN_SEED_CATALOG_ONLY=true npm run backend:seed
+          if BOOTSTRAP_ADMIN_EMAIL=legacy@example.test BOOTSTRAP_ADMIN_PASSWORD=qa-long-password npm run backend:seed; then exit 1; fi
+          node --input-type=module -e "import pg from './backend/node_modules/pg/lib/index.js'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); try { const r=await c.query(\"select count(*)::int as n from restaurant_memberships where role='owner'\"); if(r.rows[0].n!==1)throw Error('Expected exactly one owner'); } finally { await c.end(); }"

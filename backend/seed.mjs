@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { cleanImageUrl } from './lib/security.mjs';
 import { hashFields } from './lib/translations.mjs';
+import { ownerAuthConfig } from './lib/owner-auth.mjs';
 
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,11 @@ if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is required. Run `n
 
 const email = String(process.env.BOOTSTRAP_ADMIN_EMAIL || '').trim().toLowerCase();
 const password = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || '');
-if (!email || password.length < 12) {
+const catalogOnly=process.env.RAMEN_SEED_CATALOG_ONLY==='true';
+const ownerConfig=ownerAuthConfig(process.env);
+if(catalogOnly&&(!ownerConfig.key||!ownerConfig.setupHash)){console.error('Catalog-only seed requires the configured RAMEN owner encryption key and activation-key hash.');process.exit(1);}
+if(!catalogOnly&&ownerConfig.key){console.error('Secure owner enrollment is configured. Use RAMEN_SEED_CATALOG_ONLY=true; legacy account creation is disabled.');process.exit(1);}
+if (!catalogOnly && (!email || password.length < 12)) {
   console.error('Set BOOTSTRAP_ADMIN_EMAIL and a BOOTSTRAP_ADMIN_PASSWORD of at least 12 characters (no default is provided on purpose).');
   process.exit(1);
 }
@@ -62,18 +67,26 @@ try {
     await client.query('update restaurants set source_hash = $2 where id = $1 and source_hash is null',
       [restaurant, hashFields('restaurant', { name: seed.restaurantData.name, tagline: seed.restaurantData.tagline, description: seed.restaurantData.description, address: seed.restaurantData.address || '' })]);
 
-    // The bootstrap account is created once. Re-running the seed never resets an existing password.
-    let user = (await client.query('select id from users where lower(email) = $1', [email])).rows[0];
-    if (!user) {
-      const hash = await argon2.hash(password, { type: argon2.argon2id });
-      user = (await client.query('insert into users(email, display_name, password_hash) values($1,$2,$3) returning id', [email, adminName, hash])).rows[0];
-      console.log(`Created admin user ${email}`);
-    } else {
-      console.log(`Admin user ${email} already exists — password left unchanged.`);
+    if(!catalogOnly){
+      // Never create another legacy owner after secure enrollment, even if
+      // the operator accidentally runs seed without the secure environment.
+      const existingSecure=await client.query('select 1 from owner_auth_credentials c join restaurant_memberships m on m.user_id=c.user_id where m.restaurant_id=$1 limit 1',[restaurant]);
+      if(existingSecure.rowCount)throw Error('Secure owner already exists; legacy bootstrap is blocked.');
+      // The bootstrap account is created once. Re-running the seed never resets an existing password.
+      let user = (await client.query('select id from users where lower(email) = $1', [email])).rows[0];
+      if (!user) {
+        const hash = await argon2.hash(password, { type: argon2.argon2id });
+        user = (await client.query('insert into users(email, display_name, password_hash) values($1,$2,$3) returning id', [email, adminName, hash])).rows[0];
+        console.log(`Created admin user ${email}`);
+      } else {
+        console.log(`Admin user ${email} already exists — password left unchanged.`);
+      }
+      await client.query(
+        `insert into restaurant_memberships(restaurant_id, user_id, role) values($1,$2,'owner')
+         on conflict(restaurant_id, user_id) do update set role = 'owner'`, [restaurant, user.id]);
+    }else{
+      console.log('Catalog only: existing identities are untouched. Complete owner registration in /admin/.');
     }
-    await client.query(
-      `insert into restaurant_memberships(restaurant_id, user_id, role) values($1,$2,'owner')
-       on conflict(restaurant_id, user_id) do update set role = 'owner'`, [restaurant, user.id]);
 
     const categoryIds = new Map();
     for (let i = 0; i < seed.categories.length; i += 1) {

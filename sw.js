@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r31-managed-sms`;
+const CACHE_NAME = `${menuCachePrefix}r31-auth-barber-port-2`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
