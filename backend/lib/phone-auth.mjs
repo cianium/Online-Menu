@@ -36,7 +36,7 @@ const unavailable=()=>httpError(503,'Phone sign-in is not configured.','PHONE_AU
 const badCode=()=>httpError(401,'Code invalid or expired.','PHONE_AUTH_CODE_INVALID');
 const limited=()=>httpError(429,'Too many attempts. Try again later.','PHONE_AUTH_RATE_LIMIT');
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
-export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,transaction,issueSession,deliver=sendPhoneOtp}) {
+export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,transaction,issueSession,canIssueSession=async()=>true,deliver=sendPhoneOtp}) {
   api.get('/auth/phone/status',async()=>({data:{enabled:(await resolveConfig()).enabled},error:null}));
   const enabled=async()=>{const active=await resolveConfig();if(!active.enabled)throw unavailable();return active;};
   const phoneOf=request=>{const phone=normalizePhone(request.body?.phone);if(!phone)throw invalid();return phone;};
@@ -128,6 +128,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
         }
       }
       await client.query('update phone_auth_challenges set consumed_at=now() where digest=$1',[digest]);
+      if(!await canIssueSession(client,user))return {error:'code'};
       const admin=(await client.query('select 1 from restaurant_memberships where user_id=$1 limit 1',[user.id])).rowCount>0;
       const session=await issueSession(client,user,request);
       return {session,user,role:admin?'admin':'customer'};
