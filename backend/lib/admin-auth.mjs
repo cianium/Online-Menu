@@ -12,9 +12,9 @@ const conflict=()=>httpError(409,'Enrollment unavailable or identity already ass
 const limited=()=>httpError(429,'Too many attempts. Try again later.','ADMIN_AUTH_RATE_LIMIT');
 const passwordValid=p=>typeof p==='string'&&p.length>=12&&p.length<=128;
 
-export function registerAdminAuth(api,{key,db,transaction,issueSession,dummyHash}) {
-  api.get('/auth/admin/status',async()=>({data:{enabled:!!key},error:null}));
-  const requireEnabled=()=>{if(!key)throw unavailable();};
+export function registerAdminAuth(api,{key,db,transaction,issueSession,dummyHash,isRequired,activate}) {
+  api.get('/auth/admin/status',async()=>{if(key)await activate();return {data:{enabled:await isRequired(),configured:!!key},error:null};});
+  const requireEnabled=async()=>{if(!key)throw unavailable();await activate();};
   const options={bodyLimit:4096,config:{rateLimit:{max:10,timeWindow:'10 minutes'}}};
   const response=(request,data)=>({data,error:null,requestId:request.id});
   async function limit(client,scope,value,max) {
@@ -35,7 +35,7 @@ export function registerAdminAuth(api,{key,db,transaction,issueSession,dummyHash
     return found.rowCount===0;
   }
   api.post('/auth/admin/enroll',options,async request=>{
-    requireEnabled();
+    await requireEnabled();
     const {username:rawUsername,contact:rawContact,license,password,passwordConfirm}=request.body||{};
     const username=normalizeUsername(rawUsername),contact=normalizeAdminContact(rawContact);
     if(!username||!contact||typeof license!=='string'||!tokenPattern.test(license)||!passwordValid(password)||password!==passwordConfirm)throw invalid();
@@ -59,7 +59,7 @@ export function registerAdminAuth(api,{key,db,transaction,issueSession,dummyHash
     return response(request,{enrollment:token,secret,uri,expiresIn:600});
   });
   api.post('/auth/admin/confirm',options,async(request,reply)=>{
-    requireEnabled();
+    await requireEnabled();
     const {enrollment,code}=request.body||{};
     if(typeof enrollment!=='string'||!tokenPattern.test(enrollment)||typeof code!=='string'||!/^\d{6}$/.test(code))throw credentials();
     const digest=sha256(enrollment);
@@ -98,7 +98,7 @@ export function registerAdminAuth(api,{key,db,transaction,issueSession,dummyHash
     return response(request,{role:'admin',user:{id:result.user.id,displayName:result.user.display_name},csrfToken:result.session.csrf});
   });
   api.post('/auth/admin/login',options,async(request,reply)=>{
-    requireEnabled();
+    await requireEnabled();
     const {username:rawUsername,password,code}=request.body||{};
     const username=normalizeUsername(rawUsername);
     if(!username||typeof password!=='string'||password.length>128||!password||typeof code!=='string'||!/^\d{6}$/.test(code))throw credentials();

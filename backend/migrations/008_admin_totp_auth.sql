@@ -27,3 +27,9 @@ create table admin_enrollments (
 );
 create index admin_enrollments_expiry on admin_enrollments(expires_at);
 create index admin_enrollments_license on admin_enrollments(license_digest);
+
+-- Latch strict mode after activation; losing the environment key must not restore legacy access.
+create table admin_auth_policy (
+  singleton boolean primary key default true check(singleton),
+  activated_at timestamptz not null default now()
+);

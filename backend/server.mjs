@@ -57,6 +57,8 @@ const cookieBase = { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE, pat
 const csrfCookieBase = { httpOnly: false, sameSite: 'lax', secure: COOKIE_SECURE, path: '/' };
 
 const db = (sql, params = []) => pool.query(sql, params);
+const adminTotpRequired = async () => !!adminKey || (await db('select 1 from admin_auth_policy where singleton')).rowCount>0;
+const activateAdminTotp = async () => { if(adminKey)await db('insert into admin_auth_policy(singleton) values(true) on conflict do nothing'); };
 
 async function inTransaction(work) {
   const client = await pool.connect();
@@ -231,7 +233,9 @@ async function getSession(request) {
       `select s.id, s.user_id, s.csrf_hash, u.email, u.display_name, u.phone, u.created_at
          from sessions s join users u on u.id = s.user_id
         where s.session_hash = $1 and s.expires_at > now() and u.active = true
-          ${adminKey ? 'and (s.admin_totp_verified_at is not null or not exists(select 1 from restaurant_memberships m where m.user_id=u.id))' : ''}`, [sha256(token)]);
+          and (not exists(select 1 from restaurant_memberships m where m.user_id=u.id)
+            or ($2::boolean and s.admin_totp_verified_at is not null)
+            or (not $2::boolean and u.admin_username is null and not exists(select 1 from admin_auth_policy where singleton)))`, [sha256(token),!!adminKey]);
     session = result.rows[0] || null;
     if (session) await db(`update sessions set last_seen_at = now() where id = $1 and last_seen_at < now() - interval '5 minutes'`, [session.id]);
   }
@@ -594,8 +598,8 @@ async function routes(api) {
     else await client.query('insert into sessions(user_id,session_hash,csrf_hash,expires_at) values($1,$2,$3,$4)',args);
     return {csrf,setCookies(reply){reply.setCookie(SESSION_COOKIE,token,{...cookieBase,maxAge:SESSION_TTL});reply.setCookie(CSRF_COOKIE,csrf,{...csrfCookieBase,maxAge:SESSION_TTL});}};
   };
-  registerPhoneAuth(api,{config:phoneAuth,resolveConfig:resolvePhoneConfig,db,transaction:inTransaction,issueSession,adminTotpRequired:!!adminKey});
-  registerAdminAuth(api,{key:adminKey,db,transaction:inTransaction,issueSession,dummyHash:DUMMY_HASH});
+  registerPhoneAuth(api,{config:phoneAuth,resolveConfig:resolvePhoneConfig,db,transaction:inTransaction,issueSession,adminTotpRequired});
+  registerAdminAuth(api,{key:adminKey,db,transaction:inTransaction,issueSession,dummyHash:DUMMY_HASH,isRequired:adminTotpRequired,activate:activateAdminTotp});
 
   api.get('/auth/csrf', async (request, reply) => {
     let token = request.cookies[CSRF_COOKIE];
@@ -610,7 +614,7 @@ async function routes(api) {
   });
 
   api.post('/auth/login', { config: { rateLimit: { max: 8, timeWindow: '10 minutes' } } }, async (request, reply) => {
-    if(adminKey)throw httpError(410,'Use administrator username, password and TOTP.','ADMIN_TOTP_REQUIRED');
+    if(await adminTotpRequired())throw httpError(410,'Use administrator username, password and TOTP.','ADMIN_TOTP_REQUIRED');
     const activePhone=await resolvePhoneConfig();
     if(activePhone.enabled&&!activePhone.allowLegacyPassword)throw httpError(410,'Use phone verification to sign in.','PHONE_AUTH_REQUIRED');
     const input = loginSchema.parse(request.body);
