@@ -78,3 +78,14 @@ jobs:
       - run: npm --prefix backend ci
       - run: npm run backend:migrate
       - run: node --test backend/qa/phone-auth-http.test.mjs
+      - name: Create isolated owner-auth database
+        working-directory: backend
+        run: >-
+          node --input-type=module -e "import pg from 'pg'; const c=new pg.Client({connectionString:process.env.DATABASE_URL}); await c.connect(); try { await c.query('create database owner_auth_qa'); } finally { await c.end(); }"
+      - name: Owner enrollment and MFA HTTP contract
+        env:
+          DATABASE_URL: postgres://postgres:qa-password@127.0.0.1:5432/owner_auth_qa
+          OWNER_AUTH_TEST_DATABASE: isolated-ci
+        run: |
+          npm run backend:migrate
+          node --test backend/qa/owner-auth-http.test.mjs

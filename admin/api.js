@@ -68,6 +68,13 @@
     detect,
     csrf,
     me: () => request("/auth/me"),
+    ownerAuthStatus: async () => { try { return await request('/auth/owner/status'); } catch(error) { if(error.status===404)return null; throw error; } },
+    ownerAuth: async (action,body) => {
+      if(!['enroll','confirm','login'].includes(action))throw Error('Invalid owner authentication action');
+      const data=await request('/auth/owner/'+action,{method:'POST',body:JSON.stringify(body)});
+      if(data?.csrfToken)csrfToken=data.csrfToken;
+      return data;
+    },
     phoneAuthStatus: async () => { try { return (await request("/auth/phone/status"))?.enabled === true; } catch (error) { if([401,403,404].includes(error.status))return false; throw error; } },
     login: async (email, password) => {
       await csrf();
