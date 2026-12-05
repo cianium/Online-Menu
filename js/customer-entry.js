@@ -12,11 +12,12 @@
    const style=document.createElement('link');
    style.id='connected-auth-style';
    style.rel='stylesheet';
-   style.href=new URL('../css/phone-auth.css',entryUrl).href;
+   const styleUrl=new URL('../css/phone-auth.css',entryUrl);
+   styleUrl.searchParams.set('v','admin-totp-1');style.href=styleUrl.href;
    document.head.append(style);
   }
   const script=document.createElement('script'),url=new URL('phone-auth.js',entryUrl);
-  if(entryUrl.searchParams.has('v'))url.searchParams.set('v',entryUrl.searchParams.get('v'));
+  url.searchParams.set('v','admin-totp-1');
   script.src=url.href;
   script.onload=()=>window.RomanoPhoneAuth?.boot(phoneLaunch);
   script.onerror=()=>{phoneLoading=false;script.remove();};

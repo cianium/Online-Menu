@@ -24,7 +24,7 @@
  const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;};
  const label=(tag,key,cls)=>{const n=el(tag,cls);n.dataset.phoneAuthText=key;n.textContent=t(key);return n;};
  const button=(key,cls,action)=>{const n=label('button',key,cls);n.type='button';n.addEventListener('click',action);return n;};
- let available=false,booted=false,session=null,dialog=null,csrf=null,generation=0,timer,opener=null;
+ let available=false,adminAvailable=false,booted=false,session=null,dialog=null,csrf=null,generation=0,timer,opener=null;
  function adminDestination(){return new URL('admin/',location.href.split('#')[0].split('?')[0]);}
  function removeLogin(){const url=new URL(location.href);if(url.searchParams.has('login')){url.searchParams.delete('login');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}}
  async function request(path,body){
@@ -41,8 +41,93 @@
  }
  function errorKey(error){return error?.status===429?'limit':error?.code==='PHONE_AUTH_CODE_INVALID'?'invalid':'error';}
  function labels(){if(!dialog?.open)return;dialog.querySelectorAll('[data-phone-auth-text]').forEach(n=>n.textContent=t(n.dataset.phoneAuthText));const note=dialog.querySelector('[data-sms-unavailable]');if(note)note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;const select=dialog.querySelector('select');if(select){select.setAttribute('aria-label',t('language'));select.value=window.ROMANO_I18N.language;}dialog.querySelectorAll('[data-phone-placeholder]').forEach(n=>n.placeholder=t(n.dataset.phonePlaceholder));}
+ const adminWords={
+  fa:['ورود مدیریت','ثبت‌نام مدیریت','نام کاربری','شماره تلفن یا ایمیل','لایسنس','رمز عبور','تأیید رمز عبور','کد شش‌رقمی','ورود به حساب','ایجاد حساب','قبلاً ثبت‌نام کرده‌اید؟ ورود','فعال‌سازی تأیید دومرحله‌ای','کلید زیر را در برنامه Authenticator وارد کنید، سپس کد شش‌رقمی تولیدشده را بنویسید. کلید را محرمانه و در جای امن نگه دارید.','کلید راه‌اندازی','کپی کلید','کپی شد','تأیید و ورود','رمزها باید یکسان و حداقل ۱۲ نویسه باشند.','نام کاربری یا رمز عبور یا کد تأیید نادرست است، یا لایسنس معتبر نیست.','حساب یا لایسنس قابل ثبت نیست.','ورود به حساب مشتری','نام کاربری ۳ تا ۳۲ نویسه لاتین، عدد، نقطه، خط تیره یا زیرخط.','نام کاربری، رمز عبور و کد برنامه Authenticator را وارد کنید.','اطلاعات را وارد کنید. لایسنس یک‌بارمصرف از مدیر سرور دریافت می‌شود.','بازگشت به ثبت‌نام','در برنامه Authenticator باز کن','ورود و ثبت‌نام مشتری','نام و نام خانوادگی خود را وارد کنید.'],
+  en:['Management sign in','Management registration','Username','Phone number or email','License','Password','Confirm password','Six-digit code','Sign in','Create account','Already registered? Sign in','Set up two-factor authentication','Enter the key below in your authenticator app, then enter its six-digit code. Keep the key private and secure.','Setup key','Copy key','Copied','Verify and sign in','Passwords must match and contain at least 12 characters.','Invalid username, password, code or license.','The account or license is unavailable.','Customer sign in','Username: 3–32 Latin letters, digits, dots, hyphens or underscores.','Enter your username, password and authenticator code.','Enter your details. Obtain a single-use license from the server operator.','Back to registration','Open in authenticator','Customer sign in and registration','Enter your first and last name.'],
+  tr:['Yönetici girişi','Yönetici kaydı','Kullanıcı adı','Telefon veya e-posta','Lisans','Şifre','Şifreyi doğrula','Altı haneli kod','Giriş yap','Hesap oluştur','Hesabınız var mı? Giriş yapın','İki faktörlü doğrulamayı kur','Aşağıdaki anahtarı doğrulayıcı uygulamaya girin, ardından altı haneli kodu yazın. Anahtarı gizli ve güvenli tutun.','Kurulum anahtarı','Anahtarı kopyala','Kopyalandı','Doğrula ve giriş yap','Şifreler aynı olmalı ve en az 12 karakter içermeli.','Kullanıcı adı, şifre, kod veya lisans geçersiz.','Hesap veya lisans kullanılamıyor.','Müşteri girişi','Kullanıcı adı: 3–32 Latin harfi, rakam, nokta, tire veya alt çizgi.','Kullanıcı adı, şifre ve doğrulayıcı kodunu girin.','Bilgilerinizi girin. Tek kullanımlık lisansı sunucu yöneticisinden alın.','Kayda dön','Doğrulayıcıda aç','Müşteri girişi ve kaydı','Adınızı ve soyadınızı girin.'],
+  ar:['دخول الإدارة','تسجيل الإدارة','اسم المستخدم','رقم الهاتف أو البريد الإلكتروني','الترخيص','كلمة المرور','تأكيد كلمة المرور','رمز من ستة أرقام','دخول','إنشاء حساب','لديك حساب؟ تسجيل الدخول','إعداد المصادقة الثنائية','أدخل المفتاح أدناه في تطبيق المصادقة ثم أدخل الرمز المكوّن من ستة أرقام. احتفظ بالمفتاح سريًا وآمنًا.','مفتاح الإعداد','نسخ المفتاح','تم النسخ','تأكيد ودخول','يجب تطابق كلمتي المرور وألا تقل عن 12 حرفًا.','اسم المستخدم أو كلمة المرور أو الرمز أو الترخيص غير صالح.','الحساب أو الترخيص غير متاح.','دخول العميل','اسم مستخدم من 3 إلى 32 حرفًا لاتينيًا أو رقمًا أو نقطة أو شرطة أو شرطة سفلية.','أدخل اسم المستخدم وكلمة المرور ورمز تطبيق المصادقة.','أدخل بياناتك. احصل على ترخيص للاستخدام مرة واحدة من مسؤول الخادم.','العودة إلى التسجيل','فتح في تطبيق المصادقة','دخول وتسجيل العملاء','أدخل اسمك الأول واسم العائلة.']
+ };
+ const adminKeys=['ownerLogin','ownerRegister','ownerUsername','ownerContact','ownerLicense','ownerPassword','ownerConfirmPassword','ownerCode','ownerSubmit','ownerCreate','ownerBackLogin','ownerSetup','ownerSetupIntro','ownerSecret','ownerCopy','ownerCopied','ownerVerify','ownerMismatch','ownerInvalid','ownerConflict','ownerCustomer','ownerUsernameHint','ownerLoginIntro','ownerRegisterIntro','ownerBackRegister','ownerOpenApp','customerEntry','new'];
+ for(const [locale,copy] of Object.entries(adminWords))adminKeys.forEach((key,i)=>words[locale][key]=copy[i]);
+ function switchEntry(admin){
+   const url=new URL('.',location.href);url.searchParams.set('login',admin?'admin':'1');location.assign(url.href);
+ }
+ function openAdmin(){
+  if(dialog)return false;
+  const origin=document.activeElement,view=el('dialog','customer-entry ramen-auth-entry ramen-auth-owner');
+  dialog=view;view.id='admin-auth-entry';view.setAttribute('aria-labelledby','admin-auth-title');
+  const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img'),wordmark=el('span');
+  logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=40;logo.height=40;wordmark.textContent='RAMEN';brand.append(logo,wordmark);top.append(brand);
+  const select=el('select');select.setAttribute('aria-label',t('language'));
+  for(const [value,text] of Object.entries({fa:'فارسی',en:'English',tr:'Türkçe',ar:'العربية'})){const o=el('option');o.value=value;o.textContent=text;select.append(o);}
+  select.value=window.ROMANO_I18N.language;select.onchange=()=>window.ROMANO_I18N.setLanguage(select.value,false);top.append(select);
+  const title=label('h1','ownerLogin'),intro=label('p','ownerLoginIntro','customer-entry-intro'),form=el('form'),error=el('p','customer-entry-error');
+  title.id='admin-auth-title';intro.id='admin-auth-intro';error.id='admin-auth-error';error.setAttribute('role','alert');
+  const customer=button('ownerCustomer','customer-entry-guest',()=>{if(!busy)switchEntry(false);});
+  panel.append(top,title,intro,form,error,customer);view.append(panel);document.body.append(view);
+  let stage='login',busy=false,enrollment=null;
+  function setText(node,key){node.dataset.phoneAuthText=key;node.textContent=t(key);}
+  function showError(key){if(key)setText(error,key);else{delete error.dataset.phoneAuthText;error.textContent='';}}
+  function field(key,options){
+    const wrapper=el('label'),control=el('div','ramen-auth-control'),input=el('input');
+    Object.assign(input,{required:true,dir:'ltr',...options});
+    input.setAttribute('aria-describedby','admin-auth-intro admin-auth-error');
+    input.addEventListener('input',()=>{showError(null);if(key==='ownerCode')input.value=digits(input.value).replace(/\D/g,'').slice(0,6);});
+    control.append(input);wrapper.append(label('span',key),control);form.append(wrapper);return input;
+  }
+  function changeStage(next){if(busy)return;enrollment=null;stage=next;render();}
+  function render(){
+    form.replaceChildren();showError(null);view.dataset.stage=stage;
+    setText(title,stage==='setup'?'ownerSetup':stage==='register'?'ownerRegister':'ownerLogin');
+    setText(intro,stage==='setup'?'ownerSetupIntro':stage==='register'?'ownerRegisterIntro':'ownerLoginIntro');
+    let username,contact,license,password,confirmation,code;
+    if(stage!=='setup'){
+      username=field('ownerUsername',{name:'username',autocomplete:'username',maxLength:32,minLength:3});
+      if(stage==='register'){
+        form.append(label('p','ownerUsernameHint','ramen-auth-hint'));
+        contact=field('ownerContact',{name:'contact',autocomplete:'off',maxLength:254});
+        license=field('ownerLicense',{name:'license',type:'password',autocomplete:'off',minLength:43,maxLength:43});
+      }
+      password=field('ownerPassword',{name:'password',type:'password',autocomplete:stage==='register'?'new-password':'current-password',maxLength:128,minLength:stage==='register'?12:1});
+      if(stage==='register')confirmation=field('ownerConfirmPassword',{name:'passwordConfirm',type:'password',autocomplete:'new-password',minLength:12,maxLength:128});
+    }else{
+      const secretBox=el('div','ramen-auth-secret'),caption=label('span','ownerSecret'),secret=el('code');
+      secret.dir='ltr';secret.textContent=enrollment.secret;
+      const copy=button('ownerCopy','customer-entry-guest ramen-auth-secondary',async()=>{try{await navigator.clipboard.writeText(enrollment.secret);setText(copy,'ownerCopied');}catch{secret.focus();const range=document.createRange();range.selectNodeContents(secret);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}});
+      secret.tabIndex=0;
+      const appLink=label('a','ownerOpenApp','customer-entry-guest ramen-auth-link');appLink.href=enrollment.uri;
+      secretBox.append(caption,secret,copy,appLink);form.append(secretBox);
+    }
+    if(stage!=='register')code=field('ownerCode',{name:'code',type:'text',inputMode:'numeric',autocomplete:'one-time-code',maxLength:6,minLength:6,pattern:'[0-9]{6}'});
+    const submit=label('button',stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit','customer-entry-submit');submit.type='submit';form.append(submit);
+    const back=button(stage==='login'?'ownerRegister':stage==='setup'?'ownerBackRegister':'ownerBackLogin','customer-entry-guest ramen-auth-secondary',()=>changeStage(stage==='login'||stage==='setup'?'register':'login'));form.append(back);
+    (username||code)?.focus({preventScroll:true});
+    form.onsubmit=async event=>{
+      event.preventDefault();if(busy)return;showError(null);
+      if(stage==='register'&&password.value!==confirmation.value){showError('ownerMismatch');confirmation.focus();return;}
+      if(username&&!/^[a-z0-9][a-z0-9_.-]{2,31}$/i.test(username.value.trim())){showError('ownerUsernameHint');username.focus();return;}
+      const payload=stage==='register'?{username:username.value.trim(),contact:contact.value.trim(),license:license.value.trim(),password:password.value,passwordConfirm:confirmation.value}:stage==='setup'?{enrollment:enrollment.enrollment,code:code.value}:{username:username.value.trim(),password:password.value,code:code.value};
+      busy=true;form.setAttribute('aria-busy','true');setText(submit,'busy');
+      form.querySelectorAll('button,input').forEach(n=>n.disabled=true);customer.disabled=true;select.disabled=true;
+      try{
+        const result=await request('/auth/admin/'+(stage==='register'?'enroll':stage==='setup'?'confirm':'login'),payload);
+        if(stage==='register'){
+          if(!/^[A-Z2-7]{32}$/.test(result?.secret)||!/^[A-Za-z0-9_-]{43}$/.test(result?.enrollment)||typeof result?.uri!=='string'||!result.uri.startsWith('otpauth://totp/'))throw Error('INVALID_RESPONSE');
+          enrollment=result;stage='setup';busy=false;render();return;
+        }
+        if(result?.role!=='admin'||!result?.user||!result?.csrfToken)throw Error('INVALID_RESPONSE');
+        enrollment=null;csrf=result.csrfToken;session={user:result.user,role:'admin'};location.assign(adminDestination().href);
+      }catch(e){showError(e.status===429?'limit':e.status===409?'ownerConflict':e.status===401||e.status===400?'ownerInvalid':'error');}
+      finally{busy=false;form.removeAttribute('aria-busy');form.querySelectorAll('input,button').forEach(n=>n.disabled=false);customer.disabled=false;select.disabled=false;if(submit.isConnected)setText(submit,stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit');}
+    };
+  }
+  view.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+  view.addEventListener('close',()=>{enrollment=null;form.replaceChildren();window.RamenOverlayHistory.leave('phone-entry');view.remove();dialog=null;removeLogin();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});});
+  view.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>{if(!busy)view.close();},{onBack:()=>busy});render();return true;
+ }
  function open({admin=false}={}){
   if(dialog)return false;
+  if(admin&&adminAvailable)return openAdmin();
   if(!available){unavailableDialog(admin);return true;}
   opener=document.activeElement;
   dialog=el('dialog','customer-entry ramen-auth-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
@@ -82,7 +167,7 @@
      const password=label('a','passwordEntry','customer-entry-guest ramen-auth-link');
      const recovery=adminDestination();recovery.searchParams.set('recovery','1');password.href=recovery.href;form.append(password);
     }
-    form.append(button(admin?'customerLogin':'adminEntry','customer-entry-guest',()=>{if(!pending){phone=primary.value.trim();admin=!admin;render();}}));
+    form.append(button(admin?'customerLogin':'adminEntry','customer-entry-guest',()=>{if(!pending){if(adminAvailable){switchEntry(!admin);return;}phone=primary.value.trim();admin=!admin;render();}}));
    }
    if(stage!=='phone')form.append(button(stage==='staff'||stage==='name'?'backLogin':'edit','customer-entry-guest',()=>{if(!pending){stage='phone';staffEnrollment=false;challenge=null;registration=null;render();}}));
    if(stage==='code'){
@@ -121,6 +206,7 @@
   note.dataset.smsUnavailable='';note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;
   const browse=button('guest','customer-entry-submit',()=>view.close());
   panel.append(heading,note,browse);
+  if(!admin&&adminAvailable)panel.append(button('ownerLogin','customer-entry-guest',()=>switchEntry(true)));
   if(admin){
    const password=label('a','passwordEntry','customer-entry-guest ramen-auth-link');
    const recovery=adminDestination();recovery.searchParams.set('recovery','1');password.href=recovery.href;panel.append(password);
@@ -133,8 +219,11 @@
   if(booted||window.RomanoPublicAPI?.standalone||typeof menuDataMode==='undefined'||menuDataMode!=='public')return;
   booted=true;
   const admin=new URLSearchParams(location.search).get('login')==='admin';
-  try{available=(await request('/auth/phone/status'))?.enabled===true;session=await request('/auth/me');document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));if(launch){if(session?.membership){removeLogin();location.assign(adminDestination().href);}else if(admin||!session?.user)open({admin});else removeLogin();}}
-  catch{available=false;if(launch&&!dialog?.open)open({admin});}
+  try{adminAvailable=(await request('/auth/admin/status'))?.enabled===true;}catch{adminAvailable=false;}
+  try{available=(await request('/auth/phone/status'))?.enabled===true;}catch{available=false;}
+  try{session=await request('/auth/me');}catch{session=null;}
+  document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));
+  if(launch){if(session?.membership){removeLogin();location.assign(adminDestination().href);}else if(admin||!session?.user)open({admin});else removeLogin();}
  }
  let profileLogoutPending=false;
  function renderProfile(host,closePanel){

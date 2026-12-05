@@ -1,4 +1,4 @@
-/* Browser UI contract only; real SQL/auth is covered by phone-auth-http.test.mjs. */
+/* Browser UI contract only; real SQL/auth is covered by the HTTP integration tests. */
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=new URL(process.env.ADMIN_TEST_URL||'http://127.0.0.1:8765');
@@ -12,6 +12,8 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
    try{
     const registered=scenario.startsWith('returning'),admin=scenario.endsWith('admin');
     const calls=[],errors=[];
+    const license='x'.repeat(43),enrollment='y'.repeat(43),secret='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const username='qa_owner',password='QA-password-only-123';
     let session=null;
     await ctx.route('**/*',async route=>{
      const url=new URL(route.request().url());
@@ -20,22 +22,34 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
      const p=url.pathname.slice('/api/v1'.length),method=route.request().method(),body=method==='POST'?route.request().postDataJSON():null;
      calls.push({p,method,body});
      let data=null,status=200,error=null;
+     const fail=(code)=>{status=401;error={code,message:'QA mock rejected'};};
      if(p.startsWith('/public/restaurants/'))data=catalog;
-     else if(p==='/auth/phone/status')data={enabled:true};
+     else if(p==='/auth/admin/status')data={enabled:true,configured:true};
+     else if(p==='/auth/phone/status')data={enabled:!admin};
      else if(p==='/auth/me')data=session;
      else if(p==='/auth/csrf')data={csrfToken:'qa-csrf'};
-     else if(p==='/auth/phone/lookup')data={needsName:!registered};
-     else if(p==='/auth/phone/start'||p==='/auth/phone/enroll-admin'){
-      assert.equal(p,admin&&!registered?'/auth/phone/enroll-admin':'/auth/phone/start');
-      assert.ok(body.phone);
-      assert.equal(Boolean(body.name),!registered);
-      assert.equal(Boolean(body.accessKey),admin&&!registered);
-      assert.equal(Object.hasOwn(body,'role'),false);
+     else if(p==='/auth/phone/lookup'){assert.equal(admin,false);data={needsName:!registered};}
+     else if(p==='/auth/phone/start'){
+      assert.equal(admin,false);assert.ok(body.phone);assert.equal(Boolean(body.name),!registered);
+      assert.equal(Object.hasOwn(body,'role'),false);assert.equal(Object.hasOwn(body,'accessKey'),false);
       data={challenge:'qa-challenge',resendAfter:60,expiresIn:300};
      }else if(p==='/auth/phone/verify'){
       assert.deepEqual(body,{challenge:'qa-challenge',code:'123456'});
-      session={user:{id:'qa-user',displayName:'Sample account'},membership:admin?{restaurant_id:'qa-restaurant',role:'manager'}:null};
-      data={user:session.user,role:admin?'admin':'customer',csrfToken:'qa-csrf-next'};
+      session={user:{id:'qa-user',displayName:'Sample account'},membership:null};
+      data={user:session.user,role:'customer',csrfToken:'qa-csrf-next'};
+     }else if(p==='/auth/admin/enroll'){
+      assert.equal(admin&&!registered,true);
+      assert.deepEqual(body,{username,contact:'owner@example.test',license,password,passwordConfirm:password});
+      data={enrollment,secret,uri:'otpauth://totp/RAMEN%3Aqa_owner?secret='+secret+'&issuer=RAMEN',expiresIn:600};
+     }else if(p==='/auth/admin/confirm'||p==='/auth/admin/login'){
+      assert.equal(admin,true);
+      if(p.endsWith('/confirm'))assert.equal(body.enrollment,enrollment);
+      else{assert.equal(body.username,username);assert.equal(body.password,password);}
+      if(body.code!=='123456')fail('ADMIN_AUTH_INVALID');
+      else{
+       session={user:{id:'qa-admin',displayName:'QA Owner'},membership:{restaurant_id:'qa-restaurant',role:'owner'}};
+       data={user:session.user,role:'admin',csrfToken:'qa-csrf-next'};
+      }
      }else if(p==='/admin/data')data=catalog;
      else if(p==='/auth/logout'){session=null;data={loggedOut:true};}
      else {status=404;error={code:'NOT_FOUND',message:'Mock route absent'};}
@@ -43,41 +57,71 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     });
     const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));
     await page.goto(new URL(admin?'admin/':'?login=1',base).href);
-    const form=page.locator('#phone-auth-entry');
+    const form=page.locator(admin?'#admin-auth-entry':'#phone-auth-entry');
     await form.waitFor({state:'visible'});
     assert.equal(new URL(page.url()).pathname,'/');
-    const phone=form.locator('input[name=phone]');
-    assert.equal(await phone.count(),1);
-    assert.equal(await form.locator('input[name=name],input[name=code]').count(),0);
-    await phone.fill('۰۹۱۲۳۴۵۶۷۸۹');
     for(const lang of ['fa','ar','tr','en']){
      await form.locator('select').selectOption(lang);
      assert.equal(await page.locator('html').getAttribute('lang'),lang);
      assert.equal(await page.locator('html').getAttribute('dir'),['fa','ar'].includes(lang)?'rtl':'ltr');
-     assert.equal(await phone.inputValue(),'۰۹۱۲۳۴۵۶۷۸۹');
+     for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     }
     }
-    await form.locator('button[type=submit]').click();
-    if(!registered){
-     const name=form.locator('input[name=name]');await name.waitFor({state:'visible'});await name.fill('Sample Name');
-     if(admin){
-      assert.equal(await form.locator('input[name=accessKey]').count(),0);
-      await form.getByRole('button',{name:'Admin registration',exact:true}).click();
-      assert.equal(await form.locator('h1').innerText(),'Admin registration');
-      assert.equal(await phone.inputValue(),'+989123456789');
-      await name.fill('Sample Name');
-      const key=form.locator('input[name=accessKey]');assert.equal(await key.getAttribute('required'),'');await key.fill('x'.repeat(43));
-     }else assert.equal(await form.locator('input[name=accessKey]').count(),0);
-     await form.locator('button[type=submit]').click();
+    await page.setViewportSize({width:390,height:844});
+    const submit=form.locator('button[type=submit]');
+    if(admin){
+     assert.equal(await form.locator('input[name=username],input[name=password],input[name=code]').count(),3);
+     assert.equal(await form.locator('input[name=phone],input[name=email]').count(),0);
+     if(!registered){
+      await form.getByRole('button',{name:'Management registration',exact:true}).click();
+      await form.locator('input[name=username]').fill(username);
+      assert.equal(await form.locator('input[name=contact]').count(),1);
+      await form.locator('input[name=contact]').fill('owner@example.test');
+      await form.locator('input[name=license]').fill(license);
+      await form.locator('input[name=password]').fill(password);
+      await form.locator('input[name=passwordConfirm]').fill('Mismatch-password-123');
+      await submit.click();
+      assert.equal(calls.filter(c=>c.p==='/auth/admin/enroll').length,0);
+      await form.locator('input[name=passwordConfirm]').fill(password);
+      await submit.click();
+      await form.locator('.ramen-auth-secret code').waitFor({state:'visible'});
+      assert.equal(await form.locator('.ramen-auth-secret code').innerText(),secret);
+      assert.equal(await form.locator('input[name=password]').count(),0);
+      assert.equal(session,null);
+     }else{
+      await form.locator('input[name=username]').fill(username);
+      await form.locator('input[name=password]').fill(password);
+     }
+     const code=form.locator('input[name=code]');
+     await code.fill('000000');await submit.click();
+     await form.getByRole('alert').waitFor({state:'visible'});
+     assert.equal(session,null);
+     await code.fill('۱۲۳۴۵۶');await submit.click();
+     await page.waitForURL(url=>url.pathname==='/admin/');
+     assert.equal(session.membership.role,'owner');
+     assert.ok(!calls.some(c=>c.p==='/auth/phone/start'||c.p==='/auth/phone/enroll-admin'));
+    }else{
+     const phone=form.locator('input[name=phone]');
+     assert.equal(await phone.count(),1);
+     assert.equal(await form.locator('input[name=name],input[name=password],input[name=code]').count(),0);
+     await phone.fill('۰۹۱۲۳۴۵۶۷۸۹');await submit.click();
+     if(!registered){
+      const name=form.locator('input[name=name]');await name.waitFor({state:'visible'});await name.fill('Sample Name');
+      assert.equal(await form.locator('input[name=accessKey],input[name=password]').count(),0);
+      await submit.click();
+     }
+     const otp=form.locator('input[name=code]');await otp.waitFor({state:'visible'});await otp.fill('۱۲۳۴۵۶');
+     assert.equal(await form.locator('input[name=name],input[name=accessKey]').count(),0);
+     await submit.click();await form.waitFor({state:'detached'});
+     assert.equal(new URL(page.url()).searchParams.has('login'),false);
+     assert.equal(calls.find(c=>c.p==='/auth/phone/lookup').body.phone,'+989123456789');
+     assert.equal(calls.filter(c=>c.p==='/auth/phone/verify').length,1);
     }
-    const otp=form.locator('input[name=code]');await otp.waitFor({state:'visible'});await otp.fill('۱۲۳۴۵۶');
-    assert.equal(await form.locator('input[name=name],input[name=accessKey]').count(),0);
-    await form.locator('button[type=submit]').click();
-    if(admin)await page.waitForURL(url=>url.pathname==='/admin/');
-    else{await form.waitFor({state:'detached'});assert.equal(new URL(page.url()).pathname,'/');assert.equal(new URL(page.url()).searchParams.has('login'),false);}
-    const lookup=calls.find(c=>c.p==='/auth/phone/lookup');assert.equal(lookup.body.phone,'+989123456789');
-    assert.equal(calls.filter(c=>c.p==='/auth/phone/verify').length,1);
+    assert.ok(!page.url().includes(license)&&!page.url().includes(secret));
     assert.deepEqual(errors,[]);
-    console.log('PASS shared phone entry '+scenario+' in all four locales (mocked API)');
+    console.log('PASS auth entry '+scenario+' in all four locales (mocked API)');
    }finally{await ctx.close();}
   }
  }finally{await browser.close();}

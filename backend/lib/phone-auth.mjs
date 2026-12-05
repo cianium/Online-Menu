@@ -36,7 +36,7 @@ const unavailable=()=>httpError(503,'Phone sign-in is not configured.','PHONE_AU
 const badCode=()=>httpError(401,'Code invalid or expired.','PHONE_AUTH_CODE_INVALID');
 const limited=()=>httpError(429,'Too many attempts. Try again later.','PHONE_AUTH_RATE_LIMIT');
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
-export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,transaction,issueSession,deliver=sendPhoneOtp}) {
+export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,transaction,issueSession,deliver=sendPhoneOtp,adminTotpRequired=async()=>false}) {
   api.get('/auth/phone/status',async()=>({data:{enabled:(await resolveConfig()).enabled},error:null}));
   const enabled=async()=>{const active=await resolveConfig();if(!active.enabled)throw unavailable();return active;};
   const phoneOf=request=>{const phone=normalizePhone(request.body?.phone);if(!phone)throw invalid();return phone;};
@@ -58,6 +58,8 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
     return response({needsName:!user},request);
   });
   const begin=staffEnrollment=>async(request)=>{
+    const strictAdmin=await adminTotpRequired();
+    if(strictAdmin&&staffEnrollment)throw httpError(410,'Use administrator enrollment.','ADMIN_TOTP_REQUIRED');
     const config=await enabled();const phone=phoneOf(request),name=normalizeName(request.body?.name);
     if(config.provider==='melipayamak'&&!/^\+989\d{9}$/.test(phone))throw invalid();
     const invite=request.body?.accessKey;
@@ -73,6 +75,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
       if(recent)return 'rate';
       const existing=(await client.query('select id,active from users where phone=$1',[phone])).rows[0];
       if(existing&&!existing.active)return 'invalid';
+      if(strictAdmin&&existing&&(await client.query('select 1 from restaurant_memberships where user_id=$1',[existing.id])).rowCount)return 'invalid';
       if(existing&&staffEnrollment)return 'invalid'; // no self-service upgrade of a customer account
       if(!existing&&!name)return 'name';
       if(inviteHash){
@@ -96,6 +99,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
   api.post('/auth/phone/start',startOptions(),begin(false));
   api.post('/auth/phone/enroll-admin',startOptions(),begin(true));
   api.post('/auth/phone/verify',{bodyLimit:2048,config:{rateLimit:{max:20,timeWindow:'10 minutes'}}},async(request,reply)=>{
+    const strictAdmin=await adminTotpRequired();
     const config=await enabled();
     const challenge=request.body?.challenge,code=request.body?.code;
     if(typeof challenge!=='string'||!tokenPattern.test(challenge)||typeof code!=='string'||!/^\d{6}$/.test(code))throw badCode();
@@ -106,7 +110,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
       if(!lookup)return {error:'code'};
       await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',['phone:'+lookup.phone]);
       const row=(await client.query('select *,expires_at>now() as valid from phone_auth_challenges where digest=$1 for update',[digest])).rows[0];
-      if(!row||!row.valid||row.consumed_at||row.attempts>=5)return {error:'code'};
+      if(!row||!row.valid||row.consumed_at||row.attempts>=5||(strictAdmin&&row.invite_digest))return {error:'code'};
       if(!safeEqual(row.otp_digest,otpDigest(config.secret,digest,row.phone,code))){
         await client.query('update phone_auth_challenges set attempts=attempts+1 where digest=$1',[digest]);
         return {error:'code'};
@@ -130,7 +134,7 @@ export function registerPhoneAuth(api,{config,resolveConfig=async()=>config,db,t
       }
       const admin=(await client.query('select 1 from restaurant_memberships where user_id=$1 limit 1',[user.id])).rowCount>0;
       await client.query('update phone_auth_challenges set consumed_at=now() where digest=$1',[digest]);
-      if(request.body?.adminOnly===true&&!admin)return {error:'code'};
+      if((request.body?.adminOnly===true&&!admin)||(strictAdmin&&admin))return {error:'code'};
       const session=await issueSession(client,user,request);
       return {session,user,role:admin?'admin':'customer'};
     });
