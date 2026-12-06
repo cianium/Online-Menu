@@ -26,7 +26,7 @@
  const button=(key,cls,action)=>{const n=label('button',key,cls);n.type='button';n.addEventListener('click',action);return n;};
  let available=false,adminAvailable=false,booted=false,session=null,dialog=null,csrf=null,generation=0,timer,opener=null;
  function adminDestination(){return new URL('admin/',location.href.split('#')[0].split('?')[0]);}
- function removeLogin(){const url=new URL(location.href);if(url.searchParams.has('login')){url.searchParams.delete('login');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}}
+ function removeLogin(){document.documentElement.classList.remove('auth-entry-only');const url=new URL(location.href);if(url.searchParams.has('login')){url.searchParams.delete('login');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}}
  async function request(path,body){
   const post=body!==undefined;
   if(post&&!csrf){const data=await request('/auth/csrf');csrf=data?.csrfToken;if(!csrf)throw Error('CSRF');}
@@ -47,6 +47,8 @@
   tr:['Yönetici girişi','Yönetici kaydı','Kullanıcı adı','Telefon veya e-posta','Lisans','Şifre','Şifreyi doğrula','Altı haneli kod','Giriş yap','Hesap oluştur','Hesabınız var mı? Giriş yapın','İki faktörlü doğrulamayı kur','Aşağıdaki anahtarı doğrulayıcı uygulamaya girin, ardından altı haneli kodu yazın. Anahtarı gizli ve güvenli tutun.','Kurulum anahtarı','Anahtarı kopyala','Kopyalandı','Doğrula ve giriş yap','Şifreler aynı olmalı ve en az 12 karakter içermeli.','Kullanıcı adı, şifre, kod veya lisans geçersiz.','Hesap veya lisans kullanılamıyor.','Müşteri girişi','Kullanıcı adı: 3–32 Latin harfi, rakam, nokta, tire veya alt çizgi.','Kullanıcı adı, şifre ve doğrulayıcı kodunu girin.','Bilgilerinizi girin. Tek kullanımlık lisansı sunucu yöneticisinden alın.','Kayda dön','Doğrulayıcıda aç','Müşteri girişi ve kaydı','Adınızı ve soyadınızı girin.'],
   ar:['دخول الإدارة','تسجيل الإدارة','اسم المستخدم','رقم الهاتف أو البريد الإلكتروني','الترخيص','كلمة المرور','تأكيد كلمة المرور','رمز من ستة أرقام','دخول','إنشاء حساب','لديك حساب؟ تسجيل الدخول','إعداد المصادقة الثنائية','أدخل المفتاح أدناه في تطبيق المصادقة ثم أدخل الرمز المكوّن من ستة أرقام. احتفظ بالمفتاح سريًا وآمنًا.','مفتاح الإعداد','نسخ المفتاح','تم النسخ','تأكيد ودخول','يجب تطابق كلمتي المرور وألا تقل عن 12 حرفًا.','اسم المستخدم أو كلمة المرور أو الرمز أو الترخيص غير صالح.','الحساب أو الترخيص غير متاح.','دخول العميل','اسم مستخدم من 3 إلى 32 حرفًا لاتينيًا أو رقمًا أو نقطة أو شرطة أو شرطة سفلية.','أدخل اسم المستخدم وكلمة المرور ورمز تطبيق المصادقة.','أدخل بياناتك. احصل على ترخيص للاستخدام مرة واحدة من مسؤول الخادم.','العودة إلى التسجيل','فتح في تطبيق المصادقة','دخول وتسجيل العملاء','أدخل اسمك الأول واسم العائلة.']
  };
+ const enrollErrors={fa:['لایسنس یا اطلاعات تماس مطابق نیست، لایسنس منقضی شده یا قبلاً استفاده شده است. اطلاعات فایل صدور لایسنس را دقیق وارد کنید.','اطلاعات ثبت‌نام معتبر نیست. نام کاربری لاتین، اطلاعات تماس، لایسنس ۴۳ نویسه‌ای و رمز حداقل ۱۲ نویسه‌ای را بررسی کنید.','نام کاربری یا رمز عبور یا کد تأیید نادرست است.'],en:['The license or contact does not match, or the license has expired or been used. Enter the exact issued contact and license.','Invalid registration details. Check the Latin username, contact, 43-character license and password of at least 12 characters.','Invalid username, password or verification code.'],tr:['Lisans veya iletişim bilgisi eşleşmiyor ya da lisans süresi dolmuş veya kullanılmış. Verilen bilgileri aynen girin.','Kayıt bilgileri geçersiz. Kullanıcı adı, iletişim bilgisi, 43 karakterli lisans ve en az 12 karakterli şifreyi kontrol edin.','Kullanıcı adı, şifre veya doğrulama kodu geçersiz.'],ar:['الترخيص أو بيانات الاتصال غير متطابقة، أو انتهت صلاحيته أو استُخدم. أدخل البيانات الصادرة بدقة.','بيانات التسجيل غير صالحة. تحقق من اسم المستخدم وبيانات الاتصال والترخيص من 43 حرفًا وكلمة مرور من 12 حرفًا على الأقل.','اسم المستخدم أو كلمة المرور أو رمز التحقق غير صحيح.']};
+ for(const [locale,copy] of Object.entries(enrollErrors))Object.assign(words[locale],{ownerLicenseInvalid:copy[0],ownerDetailsInvalid:copy[1],ownerLoginInvalid:copy[2]});
  const adminKeys=['ownerLogin','ownerRegister','ownerUsername','ownerContact','ownerLicense','ownerPassword','ownerConfirmPassword','ownerCode','ownerSubmit','ownerCreate','ownerBackLogin','ownerSetup','ownerSetupIntro','ownerSecret','ownerCopy','ownerCopied','ownerVerify','ownerMismatch','ownerInvalid','ownerConflict','ownerCustomer','ownerUsernameHint','ownerLoginIntro','ownerRegisterIntro','ownerBackRegister','ownerOpenApp','customerEntry','new'];
  for(const [locale,copy] of Object.entries(adminWords))adminKeys.forEach((key,i)=>words[locale][key]=copy[i]);
  function switchEntry(admin){
@@ -117,7 +119,7 @@
         }
         if(result?.role!=='admin'||!result?.user||!result?.csrfToken)throw Error('INVALID_RESPONSE');
         enrollment=null;csrf=result.csrfToken;session={user:result.user,role:'admin'};location.assign(adminDestination().href);
-      }catch(e){showError(e.status===429?'limit':e.status===409?'ownerConflict':e.status===401||e.status===400?'ownerInvalid':'error');}
+      }catch(e){showError(e.status===429?'limit':e.status===409?'ownerConflict':stage==='register'&&e.status===401?'ownerLicenseInvalid':stage==='register'&&e.status===400?'ownerDetailsInvalid':e.status===401||e.status===400?'ownerLoginInvalid':'error');}
       finally{busy=false;form.removeAttribute('aria-busy');form.querySelectorAll('input,button').forEach(n=>n.disabled=false);customer.disabled=false;select.disabled=false;if(submit.isConnected)setText(submit,stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit');}
     };
   }
@@ -128,7 +130,7 @@
  function open({admin=false}={}){
   if(dialog)return false;
   if(admin&&adminAvailable)return openAdmin();
-  if(!available){unavailableDialog(admin);return true;}
+  if(admin&&!available){unavailableDialog(true);return true;}
   opener=document.activeElement;
   dialog=el('dialog','customer-entry ramen-auth-entry');dialog.id='phone-auth-entry';dialog.setAttribute('aria-labelledby','phone-auth-title');document.body.append(dialog);
   const panel=el('section','customer-entry-panel'),top=el('div','customer-entry-top'),brand=el('div','customer-entry-brand'),logo=el('img');logo.src='assets/images/logo/brand-mark-144.webp';logo.alt='';logo.width=48;logo.height=48;
@@ -167,7 +169,7 @@
      const password=label('a','passwordEntry','customer-entry-guest ramen-auth-link');
      const recovery=adminDestination();recovery.searchParams.set('recovery','1');password.href=recovery.href;form.append(password);
     }
-    form.append(button(admin?'customerLogin':'adminEntry','customer-entry-guest',()=>{if(!pending){if(adminAvailable){switchEntry(!admin);return;}phone=primary.value.trim();admin=!admin;render();}}));
+    if(admin)form.append(button('customerLogin','customer-entry-guest',()=>{if(!pending)switchEntry(false);}));
    }
    if(stage!=='phone')form.append(button(stage==='staff'||stage==='name'?'backLogin':'edit','customer-entry-guest',()=>{if(!pending){stage='phone';staffEnrollment=false;challenge=null;registration=null;render();}}));
    if(stage==='code'){
@@ -178,6 +180,7 @@
    const ready=()=>stage==='phone'?!!normalizePhone(primary.value):stage==='name'?validName(primary.value.trim().normalize('NFC')):stage==='code'?/^\d{6}$/.test(digits(primary.value)):!!normalizePhone(primary.value)&&validName(name.value.trim().normalize('NFC'))&&/^[A-Za-z0-9_-]{43}$/.test(key.value.trim());
    const updateSubmit=()=>{submit.disabled=pending||!ready();};
    form.oninput=()=>{if(stage==='code')primary.value=digits(primary.value).replace(/\D/g,'').slice(0,6);updateSubmit();};
+   if(!admin&&!available){const notice=el('p','ramen-auth-unavailable');notice.dataset.smsUnavailable='';notice.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;notice.setAttribute('role','status');form.append(notice);}
    form.append(error);updateSubmit();primary.focus({preventScroll:true});
    async function start(){const data=await request(staffEnrollment?'/auth/phone/enroll-admin':'/auth/phone/start',{phone,...(registration||{})});if(!data?.challenge)throw Error('INVALID_RESPONSE');challenge=data.challenge;canResendAt=Date.now()+Math.max(60,Number(data.resendAfter)||60)*1000;stage='code';}
    async function run(action){
@@ -186,7 +189,7 @@
     finally{if(turn===generation){pending=false;controls.forEach(n=>n.disabled=false);guest.disabled=false;select.disabled=false;submit.textContent=t(submit.dataset.phoneAuthText);form.removeAttribute('aria-busy');if(resend)resend.disabled=Date.now()<canResendAt;form.oninput?.();}}
    }
    form.onsubmit=event=>{event.preventDefault();run(async()=>{
-    if(stage==='phone'){const normalized=normalizePhone(primary.value);if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}phone=normalized;if(admin){await start();render();return;}const result=await request('/auth/phone/lookup',{phone});registration=null;if(result?.needsName===true)stage='name';else if(result?.needsName===false)await start();else throw Error('INVALID_RESPONSE');render();return;}
+    if(stage==='phone'){const normalized=normalizePhone(primary.value);if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}phone=normalized;if(admin){await start();render();return;}if(!available){try{available=(await request('/auth/phone/status'))?.enabled===true;}catch{available=false;}if(!available){showError('smsUnavailable');return;}form.querySelector('[data-sms-unavailable]')?.remove();}const result=await request('/auth/phone/lookup',{phone});registration=null;if(result?.needsName===true)stage='name';else if(result?.needsName===false)await start();else throw Error('INVALID_RESPONSE');render();return;}
     if(stage==='name'){const value=primary.value.trim().normalize('NFC');if(!validName(value)){showError('nameInvalid');primary.setAttribute('aria-invalid','true');return;}registration={name:value};await start();render();return;}
     if(stage==='staff'){const normalized=normalizePhone(primary.value),value=name.value.trim().normalize('NFC');if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}if(!validName(value)){showError('nameInvalid');name.setAttribute('aria-invalid','true');return;}if(!/^[A-Za-z0-9_-]{43}$/.test(key.value.trim())){showError('error');key.setAttribute('aria-invalid','true');return;}phone=normalized;registration={name:value,accessKey:key.value.trim()};await start();render();return;}
     const code=digits(primary.value);if(!/^\d{6}$/.test(code)){showError('invalid');primary.setAttribute('aria-invalid','true');return;}const result=await request('/auth/phone/verify',{challenge,code,...(admin?{adminOnly:true}:{})});
@@ -199,14 +202,14 @@
   dialog.addEventListener('close',()=>{generation++;clearTimeout(timer);registration=null;challenge=null;removeLogin();window.RamenOverlayHistory.leave('phone-entry');dialog.remove();dialog=null;if(opener?.isConnected&&!opener.closest('[inert]'))opener.focus({preventScroll:true});});
   dialog.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>{if(!pending)dialog?.close();},{onBack:()=>pending});render();return true;
  }
- const unavailableCopy={fa:'ورود با پیامک فعلاً در دسترس نیست. می‌توانید منو را ببینید.',en:'SMS sign-in is currently unavailable. You can still browse the menu.',tr:'SMS ile giriş şu anda kullanılamıyor. Menüyü inceleyebilirsiniz.',ar:'الدخول برسالة نصية غير متاح حاليًا. يمكنك تصفح القائمة.'};
+ const unavailableCopy={fa:'ارسال کد تأیید پیامکی هنوز فعال نیست. شماره را می‌توانید وارد کنید؛ پس از فعال‌شدن سرویس دوباره تلاش کنید.',en:'SMS verification is not enabled. You can enter your number and try again once SMS is available.',tr:'SMS doğrulaması etkin değil. Numaranızı girip SMS hizmeti açıldığında tekrar deneyebilirsiniz.',ar:'التحقق عبر الرسائل النصية غير مفعل. يمكنك إدخال رقمك والمحاولة عند تفعيل الخدمة.'};
+ for(const [locale,copy] of Object.entries(unavailableCopy))words[locale].smsUnavailable=copy;
  function unavailableDialog(admin){
   const origin=document.activeElement,view=el('dialog','customer-entry ramen-auth-entry'+(admin?' ramen-auth-owner':'')),panel=el('section','customer-entry-panel'),heading=label('h1',admin?'adminEntry':'customerEntry'),note=el('p','customer-entry-intro');
   heading.id='phone-unavailable-title';view.setAttribute('aria-labelledby',heading.id);
   note.dataset.smsUnavailable='';note.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;
   const browse=button('guest','customer-entry-submit',()=>view.close());
   panel.append(heading,note,browse);
-  if(!admin&&adminAvailable)panel.append(button('ownerLogin','customer-entry-guest',()=>switchEntry(true)));
   if(admin){
    const password=label('a','passwordEntry','customer-entry-guest ramen-auth-link');
    const recovery=adminDestination();recovery.searchParams.set('recovery','1');password.href=recovery.href;panel.append(password);
@@ -219,11 +222,12 @@
   if(booted||window.RomanoPublicAPI?.standalone||typeof menuDataMode==='undefined'||menuDataMode!=='public')return;
   booted=true;
   const admin=new URLSearchParams(location.search).get('login')==='admin';
-  try{adminAvailable=(await request('/auth/admin/status'))?.enabled===true;}catch{adminAvailable=false;}
-  try{available=(await request('/auth/phone/status'))?.enabled===true;}catch{available=false;}
-  try{session=await request('/auth/me');}catch{session=null;}
+  const [adminStatus,phoneStatus,identity]=await Promise.allSettled([request('/auth/admin/status'),request('/auth/phone/status'),request('/auth/me')]);
+  adminAvailable=adminStatus.status==='fulfilled'&&adminStatus.value?.enabled===true;
+  available=phoneStatus.status==='fulfilled'&&phoneStatus.value?.enabled===true;
+  session=identity.status==='fulfilled'?identity.value:null;
   document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));
-  if(launch){if(session?.membership){removeLogin();location.assign(adminDestination().href);}else if(admin||!session?.user)open({admin});else removeLogin();}
+  if(launch){if(admin&&session?.membership){location.replace(adminDestination().href);}else if(admin||!session?.user||session?.membership)open({admin});else removeLogin();}
  }
  let profileLogoutPending=false;
  function renderProfile(host,closePanel){

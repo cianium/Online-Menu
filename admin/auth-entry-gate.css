@@ -1,0 +1,2 @@
+/* The initial inert dashboard is not a loading screen. Only reveal it after initialization. */
+.admin-app[inert] {visibility:hidden!important}

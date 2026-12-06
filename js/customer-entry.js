@@ -6,21 +6,23 @@
  const phoneLaunch=['1','admin'].includes(initialQuery.get('login'))||(initialQuery.has('qr')&&initialQuery.get('qr')!=='demo');
  let phoneLoading=false;
  function loadPhoneEntry(){
-  if(phoneLoading||menuDataMode!=='public'||window.RomanoPublicAPI.standalone)return;
+  if(phoneLoading)return;
+  if(menuDataMode==='loading')return;
+  if(menuDataMode!=='public'||window.RomanoPublicAPI.standalone){document.documentElement.classList.remove('auth-entry-only');return;}
   phoneLoading=true;
   if(!document.getElementById('connected-auth-style')){
    const style=document.createElement('link');
    style.id='connected-auth-style';
    style.rel='stylesheet';
    const styleUrl=new URL('../css/phone-auth.css',entryUrl);
-   styleUrl.searchParams.set('v','admin-totp-1');style.href=styleUrl.href;
+   styleUrl.searchParams.set('v','auth-entry-2');style.href=styleUrl.href;
    document.head.append(style);
   }
   const script=document.createElement('script'),url=new URL('phone-auth.js',entryUrl);
-  url.searchParams.set('v','admin-totp-1');
+  url.searchParams.set('v','auth-entry-2');
   script.src=url.href;
   script.onload=()=>window.RomanoPhoneAuth?.boot(phoneLaunch);
-  script.onerror=()=>{phoneLoading=false;script.remove();};
+  script.onerror=()=>{phoneLoading=false;script.remove();document.documentElement.classList.remove('auth-entry-only');};
   document.head.append(script);
  }
  window.addEventListener('romano:data-updated',loadPhoneEntry);

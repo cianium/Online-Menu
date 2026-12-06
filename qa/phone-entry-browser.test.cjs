@@ -7,10 +7,10 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
  const browser=await chromium.launch({headless:true});
  try{
   const catalog={restaurant:{name:'QA Restaurant',currency:'TRY'},categories:[],products:[]};
-  for(const scenario of ['new-customer','returning-customer','new-admin','returning-admin']){
+  for(const scenario of ['new-customer','returning-customer','new-admin','returning-admin','sms-disabled-customer']){
    const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
    try{
-    const registered=scenario.startsWith('returning'),admin=scenario.endsWith('admin');
+    const registered=scenario.startsWith('returning'),admin=scenario.endsWith('admin'),smsDisabled=scenario==='sms-disabled-customer';
     const calls=[],errors=[];
     const license='x'.repeat(43),enrollment='y'.repeat(43),secret='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     const username='qa_owner',password='QA-password-only-123';
@@ -25,7 +25,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
      const fail=(code)=>{status=401;error={code,message:'QA mock rejected'};};
      if(p.startsWith('/public/restaurants/'))data=catalog;
      else if(p==='/auth/admin/status')data={enabled:true,configured:true};
-     else if(p==='/auth/phone/status')data={enabled:!admin};
+     else if(p==='/auth/phone/status')data={enabled:!admin&&!smsDisabled};
      else if(p==='/auth/me')data=session;
      else if(p==='/auth/csrf')data={csrfToken:'qa-csrf'};
      else if(p==='/auth/phone/lookup'){assert.equal(admin,false);data={needsName:!registered};}
@@ -71,6 +71,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     }
     await page.setViewportSize({width:390,height:844});
     const submit=form.locator('button[type=submit]');
+    assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('auth-entry-only')),true);
     if(admin){
      assert.equal(await form.locator('input[name=username],input[name=password],input[name=code]').count(),3);
      assert.equal(await form.locator('input[name=phone],input[name=email]').count(),0);
@@ -106,7 +107,10 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
      const phone=form.locator('input[name=phone]');
      assert.equal(await phone.count(),1);
      assert.equal(await form.locator('input[name=name],input[name=password],input[name=code]').count(),0);
+     assert.equal(await form.getByRole('button',{name:'Management sign in',exact:true}).count(),0);
+     assert.equal(await form.locator('a[href*="admin"]').count(),0);
      await phone.fill('۰۹۱۲۳۴۵۶۷۸۹');await submit.click();
+     if(smsDisabled){await form.getByRole('alert').waitFor({state:'visible'});assert.equal(await phone.inputValue(),'۰۹۱۲۳۴۵۶۷۸۹');assert.equal(calls.filter(c=>c.p==='/auth/phone/lookup'||c.p==='/auth/phone/start').length,0);assert.equal(await form.locator('input[name=code]').count(),0);await form.getByRole('button',{name:'Browse the menu for now'}).click();await form.waitFor({state:'detached'});assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('auth-entry-only')),false);continue;}
      if(!registered){
       const name=form.locator('input[name=name]');await name.waitFor({state:'visible'});await name.fill('Sample Name');
       assert.equal(await form.locator('input[name=accessKey],input[name=password]').count(),0);
