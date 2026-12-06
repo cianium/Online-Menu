@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const API_PREFIX = "/api/v1";
+  const production = document.querySelector('meta[name="online-menu-mode"]')?.content === 'production';
   const standalone = document.querySelector('meta[name="online-menu-mode"]')?.content === 'standalone';
   const canUseBackend = !standalone && ["http:", "https:"].includes(window.location.protocol);
   let backendAvailable = canUseBackend;
@@ -50,7 +51,7 @@
     if (!canUseBackend) return { available: false, session: null };
     const response = await fetch(`${API_PREFIX}/auth/me`, { credentials: "include", cache: "no-store", redirect: "error", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
     const isJson = (response.headers.get("content-type") || "").includes("application/json");
-    if (response.status === 404) {
+    if (response.status === 404 && !production) {
       backendAvailable = false;
       return { available: false, session: null };
     }
