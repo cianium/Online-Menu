@@ -2,7 +2,9 @@
 (() => {
   "use strict";
   const API_PREFIX = "/api/v1";
-  const standalone = document.querySelector('meta[name="online-menu-mode"]')?.content === 'standalone';
+  const mode = document.querySelector('meta[name="online-menu-mode"]')?.content;
+  const standalone = mode === 'standalone';
+  const production = mode === 'production';
   const canUseBackend = !standalone && ["http:", "https:"].includes(window.location.protocol);
   let backendAvailable = canUseBackend;
   let csrfToken = null;
@@ -51,6 +53,7 @@
     const response = await fetch(`${API_PREFIX}/auth/me`, { credentials: "include", cache: "no-store", redirect: "error", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
     const isJson = (response.headers.get("content-type") || "").includes("application/json");
     if (response.status === 404) {
+      if(production)throw new Error('Production authentication service unavailable');
       backendAvailable = false;
       return { available: false, session: null };
     }

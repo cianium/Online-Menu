@@ -1,6 +1,8 @@
 (() => {
   "use strict";
-  const standalone = document.querySelector('meta[name="online-menu-mode"]')?.content === 'standalone';
+  const mode = document.querySelector('meta[name="online-menu-mode"]')?.content;
+  const standalone = mode === 'standalone';
+  const production = mode === 'production';
   const enabled = !standalone && ["http:", "https:"].includes(location.protocol);
   const explicitRestaurant = Boolean(document.body.dataset.restaurantSlug) || new URLSearchParams(location.search).has("restaurant");
   async function load(slug, lang) {
@@ -16,7 +18,7 @@
       const json = (response.headers.get("content-type") || "").includes("application/json");
       // Only the unqualified demo route may fall back to bundled sample data.
       // An explicit restaurant slug must fail closed when that restaurant is missing.
-      if (response.status === 404 && !explicitRestaurant) return null;
+      if (response.status === 404 && !explicitRestaurant && !production) return null;
       if (!response.ok || !json) { const error = new Error(`Menu API ${response.status}`); error.status = response.status; throw error; }
       const body = await response.json();
       if (!body?.data) throw new Error("Invalid menu response");

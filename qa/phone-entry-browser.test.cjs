@@ -7,10 +7,10 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
  const browser=await chromium.launch({headless:true});
  try{
   const catalog={restaurant:{name:'QA Restaurant',currency:'TRY'},categories:[],products:[]};
-  for(const scenario of ['new-customer','returning-customer','new-admin','returning-admin']){
+  for(const scenario of ['new-customer','returning-customer','new-admin','returning-admin','sms-disabled-customer']){
    const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
    try{
-    const registered=scenario.startsWith('returning'),admin=scenario.endsWith('admin');
+    const registered=scenario.startsWith('returning'),admin=scenario.endsWith('admin'),smsDisabled=scenario==='sms-disabled-customer';
     const calls=[],errors=[];
     const license='x'.repeat(43),enrollment='y'.repeat(43),secret='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     const username='qa_owner',password='QA-password-only-123';
@@ -25,7 +25,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
      const fail=(code)=>{status=401;error={code,message:'QA mock rejected'};};
      if(p.startsWith('/public/restaurants/'))data=catalog;
      else if(p==='/auth/admin/status')data={enabled:true,configured:true};
-     else if(p==='/auth/phone/status')data={enabled:!admin};
+     else if(p==='/auth/phone/status')data={enabled:!admin&&!smsDisabled};
      else if(p==='/auth/me')data=session;
      else if(p==='/auth/csrf')data={csrfToken:'qa-csrf'};
      else if(p==='/auth/phone/lookup'){assert.equal(admin,false);data={needsName:!registered};}
@@ -71,6 +71,7 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     }
     await page.setViewportSize({width:390,height:844});
     const submit=form.locator('button[type=submit]');
+    assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('auth-entry-only')),true);
     if(admin){
      assert.equal(await form.locator('input[name=username],input[name=password],input[name=code]').count(),3);
      assert.equal(await form.locator('input[name=phone],input[name=email]').count(),0);
@@ -106,7 +107,10 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
      const phone=form.locator('input[name=phone]');
      assert.equal(await phone.count(),1);
      assert.equal(await form.locator('input[name=name],input[name=password],input[name=code]').count(),0);
+     assert.equal(await form.getByRole('button',{name:'Management sign in',exact:true}).count(),0);
+     assert.equal(await form.locator('a[href*="admin"]').count(),0);
      await phone.fill('۰۹۱۲۳۴۵۶۷۸۹');await submit.click();
+     if(smsDisabled){await form.getByRole('alert').waitFor({state:'visible'});assert.equal(await phone.inputValue(),'۰۹۱۲۳۴۵۶۷۸۹');assert.equal(calls.filter(c=>c.p==='/auth/phone/lookup'||c.p==='/auth/phone/start').length,0);assert.equal(await form.locator('input[name=code]').count(),0);await form.getByRole('button',{name:'Browse the menu for now'}).click();await form.waitFor({state:'detached'});assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('auth-entry-only')),false);continue;}
      if(!registered){
       const name=form.locator('input[name=name]');await name.waitFor({state:'visible'});await name.fill('Sample Name');
       assert.equal(await form.locator('input[name=accessKey],input[name=password]').count(),0);
@@ -124,5 +128,45 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     console.log('PASS auth entry '+scenario+' in all four locales (mocked API)');
    }finally{await ctx.close();}
   }
+  // A production admin entry must stay isolated and usable even when the public catalog is unavailable.
+  const prod=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{
+   let releaseCatalog,releaseIdentity;
+   const catalogGate=new Promise(resolve=>{releaseCatalog=resolve;});
+   const identityGate=new Promise(resolve=>{releaseIdentity=resolve;});
+   let catalogRequested=false,identityRequested=false;
+   await prod.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==base.origin)return route.abort();
+    const p=url.pathname;
+    if(p==='/'&&url.searchParams.get('login')==='admin'){
+     const response=await route.fetch();
+     const html=(await response.text()).replace('</head>','<meta name="online-menu-mode" content="production"></head>');
+     return route.fulfill({response,body:html});
+    }
+    if(!p.startsWith('/api/v1/'))return route.continue();
+    if(p.startsWith('/api/v1/public/restaurants/')){
+     catalogRequested=true;await catalogGate;
+     return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({data:null,error:{code:'UNAVAILABLE'}})});
+    }
+    if(p==='/api/v1/auth/me'){identityRequested=true;await identityGate;}
+    const data=p==='/api/v1/auth/admin/status'?{enabled:true,configured:true}:p==='/api/v1/auth/phone/status'?{enabled:false}:null;
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data,error:null})});
+   });
+   const page=await prod.newPage();
+   await page.goto(new URL('?login=admin',base).href,{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.documentElement.classList.contains('auth-entry-only'));
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   const started=Date.now();
+   while(!catalogRequested||!identityRequested){assert.ok(Date.now()-started<5000,'auth must start without catalog completion');await new Promise(r=>setTimeout(r,25));}
+   releaseIdentity();
+   await page.locator('#admin-auth-entry').waitFor({state:'visible'});
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   releaseCatalog();
+   await page.waitForFunction(()=>menuDataMode==='unavailable');
+   assert.equal(await page.locator('#admin-auth-entry').isVisible(),true);
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   console.log('PASS production admin entry independent from unavailable catalog and pre-auth menu hidden');
+  }finally{await prod.close();}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

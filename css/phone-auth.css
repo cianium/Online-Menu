@@ -159,3 +159,13 @@
 #admin-auth-entry .ramen-auth-control input {width:100%;min-width:0}
 #admin-auth-entry .customer-entry-error {margin:8px 0 0}
 #admin-auth-entry [aria-busy=true] {opacity:.85}
+
+/* Dedicated entry URLs must not flash the underlying customer menu. */
+html.auth-entry-only,html.auth-entry-only body {background:#10110f}
+html.auth-entry-only body > :not(.ramen-auth-entry) {visibility:hidden!important}
+html.auth-entry-only .ramen-auth-entry {visibility:visible}
+html.auth-entry-only:not(:has(.ramen-auth-entry[open]))::after {
+  content:"RAMEN";position:fixed;inset:0;display:grid;place-items:center;
+  color:#e9c58a;background:#10110f;font:700 26px/1.2 Georgia,serif;z-index:2147483647;
+}
+.ramen-auth-entry .ramen-auth-unavailable {color:#ffd9a8;font-size:13px;line-height:1.75;margin:0;padding:10px 12px;border:1px solid #d6ad7066;border-radius:12px;background:#282116;text-align:start}

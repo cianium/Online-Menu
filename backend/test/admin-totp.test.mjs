@@ -25,4 +25,6 @@ test('Administrator username and single email-or-phone field',()=>{
   assert.deepEqual(normalizeAdminContact('۰۹۱۲۳۴۵۶۷۸۹'),{value:'+989123456789',phone:'+989123456789',email:null});
   assert.deepEqual(normalizeAdminContact('Owner@example.com'),{value:'owner@example.com',phone:null,email:'owner@example.com'});
   assert.equal(normalizeAdminContact('not a contact'),null);
+  for(const bad of ['"bad"@example.com','bad..name@example.com','owner@bad..com','owner@-bad.com','owner\u0000@example.com'])assert.equal(normalizeAdminContact(bad),null);
+  assert.deepEqual(normalizeAdminContact(' Owner+tag@example.com '),{value:'owner+tag@example.com',phone:null,email:'owner+tag@example.com'});
 });

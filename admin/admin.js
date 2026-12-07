@@ -239,7 +239,7 @@ const DOM = {
 function setGateOpen(open) {
     const gate = document.querySelector("#admin-gate");
     if (!gate) return;
-    document.querySelector(".admin-app").inert = open;
+    if (open) document.querySelector(".admin-app").inert = true;
     gate.classList.toggle("is-open", open);
     gate.setAttribute("aria-hidden", open ? "false" : "true");
     document.body.classList.toggle("admin-gate-locked", open);
@@ -290,8 +290,8 @@ function initializeAccessGate() {
                 try{sessionStorage.setItem(demoAdminSessionKey,"1");}catch{}
             } else await window.RomanoAPI.login(email, password);
             form.reset();
-            setGateOpen(false);
             await startAdmin();
+            if (adminInitialized) setGateOpen(false);
         } catch (error) {
             setGateOpen(true);
             showGateError(
