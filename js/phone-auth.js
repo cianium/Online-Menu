@@ -27,14 +27,14 @@
  let available=false,adminAvailable=false,booted=false,session=null,dialog=null,csrf=null,generation=0,timer,opener=null;
  function adminDestination(){return new URL('admin/',location.href.split('#')[0].split('?')[0]);}
  function removeLogin(){document.documentElement.classList.remove('auth-entry-only');const url=new URL(location.href);if(url.searchParams.has('login')){url.searchParams.delete('login');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}}
- async function request(path,body){
+ async function request(path,body,retried=false){
   const post=body!==undefined;
   if(post&&!csrf){const data=await request('/auth/csrf');csrf=data?.csrfToken;if(!csrf)throw Error('CSRF');}
   const response=await fetch('/api/v1'+path,{method:post?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:post?{'Accept':'application/json','Content-Type':'application/json','X-CSRF-Token':csrf}:{Accept:'application/json'},...(post?{body:JSON.stringify(body)}:{})});
   const payload=await response.json();
   if(!response.ok||!payload||!Object.hasOwn(payload,'data')){
    const err=Error('PHONE_AUTH');err.code=payload?.error?.code;err.status=response.status;
-   if(err.code==='CSRF_INVALID')csrf=null;
+   if(err.code==='CSRF_INVALID'){csrf=null;if(post&&!retried)return request(path,body,true);}
    throw err;
   }
   return payload.data;
@@ -49,6 +49,8 @@
  };
  const enrollErrors={fa:['لایسنس یا اطلاعات تماس مطابق نیست، لایسنس منقضی شده یا قبلاً استفاده شده است. اطلاعات فایل صدور لایسنس را دقیق وارد کنید.','اطلاعات ثبت‌نام معتبر نیست. نام کاربری لاتین، اطلاعات تماس، لایسنس ۴۳ نویسه‌ای و رمز حداقل ۱۲ نویسه‌ای را بررسی کنید.','نام کاربری یا رمز عبور یا کد تأیید نادرست است.'],en:['The license or contact does not match, or the license has expired or been used. Enter the exact issued contact and license.','Invalid registration details. Check the Latin username, contact, 43-character license and password of at least 12 characters.','Invalid username, password or verification code.'],tr:['Lisans veya iletişim bilgisi eşleşmiyor ya da lisans süresi dolmuş veya kullanılmış. Verilen bilgileri aynen girin.','Kayıt bilgileri geçersiz. Kullanıcı adı, iletişim bilgisi, 43 karakterli lisans ve en az 12 karakterli şifreyi kontrol edin.','Kullanıcı adı, şifre veya doğrulama kodu geçersiz.'],ar:['الترخيص أو بيانات الاتصال غير متطابقة، أو انتهت صلاحيته أو استُخدم. أدخل البيانات الصادرة بدقة.','بيانات التسجيل غير صالحة. تحقق من اسم المستخدم وبيانات الاتصال والترخيص من 43 حرفًا وكلمة مرور من 12 حرفًا على الأقل.','اسم المستخدم أو كلمة المرور أو رمز التحقق غير صحيح.']};
  for(const [locale,copy] of Object.entries(enrollErrors))Object.assign(words[locale],{ownerLicenseInvalid:copy[0],ownerDetailsInvalid:copy[1],ownerLoginInvalid:copy[2]});
+ const licenseHints={fa:'لایسنس ۴۳ نویسه‌ای و همان ایمیل یا شماره ثبت‌شده هنگام صدور را وارد کنید.',en:'Enter the 43-character license and the exact email or phone used when it was issued.',tr:'43 karakterli lisansı ve verilirken kaydedilen e-posta veya telefonu girin.',ar:'أدخل الترخيص المكوّن من 43 حرفًا والبريد أو الهاتف المسجل عند إصداره.'};
+ for(const [locale,copy] of Object.entries(licenseHints))words[locale].ownerLicenseHint=copy;
  const adminKeys=['ownerLogin','ownerRegister','ownerUsername','ownerContact','ownerLicense','ownerPassword','ownerConfirmPassword','ownerCode','ownerSubmit','ownerCreate','ownerBackLogin','ownerSetup','ownerSetupIntro','ownerSecret','ownerCopy','ownerCopied','ownerVerify','ownerMismatch','ownerInvalid','ownerConflict','ownerCustomer','ownerUsernameHint','ownerLoginIntro','ownerRegisterIntro','ownerBackRegister','ownerOpenApp','customerEntry','new'];
  for(const [locale,copy] of Object.entries(adminWords))adminKeys.forEach((key,i)=>words[locale][key]=copy[i]);
  function switchEntry(admin){
@@ -75,6 +77,7 @@
     Object.assign(input,{required:true,dir:'ltr',...options});
     input.setAttribute('aria-describedby','admin-auth-intro admin-auth-error');
     input.addEventListener('input',()=>{showError(null);if(key==='ownerCode')input.value=digits(input.value).replace(/\D/g,'').slice(0,6);});
+    if(key==='ownerLicense')input.addEventListener('paste',event=>{const pasted=event.clipboardData?.getData('text')?.trim();const match=pasted?.match(/^(?:License:\s*)?([A-Za-z0-9_-]{43})$/i);if(match){event.preventDefault();input.value=match[1];input.dispatchEvent(new Event('input',{bubbles:true}));}});
     control.append(input);wrapper.append(label('span',key),control);form.append(wrapper);return input;
   }
   function changeStage(next){if(busy)return;enrollment=null;stage=next;render();}
@@ -88,7 +91,8 @@
       if(stage==='register'){
         form.append(label('p','ownerUsernameHint','ramen-auth-hint'));
         contact=field('ownerContact',{name:'contact',autocomplete:'off',maxLength:254});
-        license=field('ownerLicense',{name:'license',type:'password',autocomplete:'off',minLength:43,maxLength:43});
+        license=field('ownerLicense',{name:'license',type:'password',autocomplete:'off',spellcheck:false,autocapitalize:'none',minLength:43,maxLength:43,pattern:'[A-Za-z0-9_\\-]{43}'});
+        form.append(label('p','ownerLicenseHint','ramen-auth-hint'));
       }
       password=field('ownerPassword',{name:'password',type:'password',autocomplete:stage==='register'?'new-password':'current-password',maxLength:128,minLength:stage==='register'?12:1});
       if(stage==='register')confirmation=field('ownerConfirmPassword',{name:'passwordConfirm',type:'password',autocomplete:'new-password',minLength:12,maxLength:128});
@@ -219,11 +223,14 @@
   view.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>view.close());browse.focus();
  }
  async function boot(launch=false){
-  if(booted||window.RomanoPublicAPI?.standalone||typeof menuDataMode==='undefined'||menuDataMode!=='public')return;
+  const explicitProductionEntry=launch&&document.querySelector('meta[name="online-menu-mode"]')?.content==='production'&&['1','admin'].includes(new URLSearchParams(location.search).get('login'));
+  if(booted||window.RomanoPublicAPI?.standalone||(!explicitProductionEntry&&(typeof menuDataMode==='undefined'||menuDataMode!=='public')))return;
   booted=true;
   const admin=new URLSearchParams(location.search).get('login')==='admin';
   const [adminStatus,phoneStatus,identity]=await Promise.allSettled([request('/auth/admin/status'),request('/auth/phone/status'),request('/auth/me')]);
   adminAvailable=adminStatus.status==='fulfilled'&&adminStatus.value?.enabled===true;
+  // On the explicit production management URL, do not fall back to SMS or a legacy password form if the status probe fails.
+  if(explicitProductionEntry&&admin&&adminStatus.status==='rejected')adminAvailable=true;
   available=phoneStatus.status==='fulfilled'&&phoneStatus.value?.enabled===true;
   session=identity.status==='fulfilled'?identity.value:null;
   document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));

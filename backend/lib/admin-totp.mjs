@@ -18,7 +18,14 @@ export function normalizeAdminContact(value) {
   const phone=normalizePhone(value);
   if(phone)return {value:phone,phone,email:null};
   const email=value.trim().toLowerCase();
-  return /^[^\s@]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(email)?{value:email,email,phone:null}:null;
+  // Common unquoted ASCII mailbox syntax; reject shell fragments, control characters and invalid DNS labels.
+  const parts=email.split('@');
+  if(parts.length!==2)return null;
+  const [local,domain]=parts;
+  const labels=domain.split('.');
+  const localValid=local.length<=64&&/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i.test(local);
+  const domainValid=labels.length>=2&&labels.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))&&/^[a-z]{2,63}$/i.test(labels.at(-1));
+  return localValid&&domainValid?{value:email,email,phone:null}:null;
 }
 export function base32(bytes) {
   let bits=0,acc=0,out='';

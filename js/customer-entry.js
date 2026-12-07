@@ -4,28 +4,32 @@
  const model=window.RomanoDemoMembers;
  const entryUrl=new URL(document.currentScript.src),initialQuery=new URLSearchParams(location.search);
  const phoneLaunch=['1','admin'].includes(initialQuery.get('login'))||(initialQuery.has('qr')&&initialQuery.get('qr')!=='demo');
+ const production=document.querySelector('meta[name="online-menu-mode"]')?.content==='production';
+ const explicitLogin=['1','admin'].includes(initialQuery.get('login'));
+ const independentLogin=production&&explicitLogin;
  let phoneLoading=false;
  function loadPhoneEntry(){
   if(phoneLoading)return;
-  if(menuDataMode==='loading')return;
-  if(menuDataMode!=='public'||window.RomanoPublicAPI.standalone){document.documentElement.classList.remove('auth-entry-only');return;}
+  if(!independentLogin&&menuDataMode==='loading')return;
+  if((!independentLogin&&menuDataMode!=='public')||window.RomanoPublicAPI.standalone){document.documentElement.classList.remove('auth-entry-only');return;}
   phoneLoading=true;
   if(!document.getElementById('connected-auth-style')){
    const style=document.createElement('link');
    style.id='connected-auth-style';
    style.rel='stylesheet';
    const styleUrl=new URL('../css/phone-auth.css',entryUrl);
-   styleUrl.searchParams.set('v','auth-entry-2');style.href=styleUrl.href;
+   styleUrl.searchParams.set('v','auth-entry-3');style.href=styleUrl.href;
    document.head.append(style);
   }
   const script=document.createElement('script'),url=new URL('phone-auth.js',entryUrl);
-  url.searchParams.set('v','auth-entry-2');
+  url.searchParams.set('v','auth-entry-3');
   script.src=url.href;
   script.onload=()=>window.RomanoPhoneAuth?.boot(phoneLaunch);
   script.onerror=()=>{phoneLoading=false;script.remove();document.documentElement.classList.remove('auth-entry-only');};
   document.head.append(script);
  }
  window.addEventListener('romano:data-updated',loadPhoneEntry);
+ if(independentLogin){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadPhoneEntry,{once:true});else loadPhoneEntry();}
  const words={
  fa:{eyebrow:'باشگاه مشتریان',title:'ورود به رامن',intro:'شماره تلفن را وارد کنید.',nameIntro:'نام خود را وارد کنید.',codeIntro:'کد ورود: ۱۲۳۴۵۶ (بدون پیامک).',code:'کد تأیید',edit:'تغییر شماره',badCode:'کد نادرست است.',name:'نام',phone:'شماره تلفن',continue:'ادامه',error:'ورود انجام نشد. اطلاعات را بررسی کنید.',active:'برای تغییر پروفایل، ابتدا از پروفایل فعلی خارج شوید.',existing:'این شماره با نام دیگری ثبت شده است. نام قبلی را دقیق وارد کنید.',history:'تاریخچه سفارش‌ها',empty:'هنوز سفارشی ندارید.',logout:'خروج',join:'ورود / ثبت‌نام',order:'ثبت سفارش',saved:'سفارش ذخیره شد؛ برای رستوران ارسال نشد.',orderError:'ثبت سفارش انجام نشد.',language:'زبان',guest:'فعلاً فقط منو را ببینید'},
  en:{eyebrow:'Customer club',title:'Enter RAMEN',intro:'Enter your phone number.',nameIntro:'Enter your name.',codeIntro:'Entry code: 123456 (no SMS).',code:'Verification code',edit:'Change number',badCode:'Incorrect code.',name:'Name',phone:'Phone number',continue:'Continue',error:'Unable to sign in. Check your details.',active:'Sign out before switching accounts.',existing:'This number is registered under a different name. Enter the previous name exactly.',history:'Order history',empty:'No orders yet.',logout:'Sign out',join:'Sign in / Register',order:'Place order',saved:'Order saved; nothing was sent to the restaurant.',orderError:'Could not save the order.',language:'Language',guest:'Browse the menu for now'},

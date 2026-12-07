@@ -8,7 +8,7 @@ const source = Object.fromEntries(['js/public-api.js', 'admin/api.js'].map(file 
   [file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')]));
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: {'content-type':'application/json'} });
 const text = status => new Response('not JSON', {status, headers: {'content-type':'text/plain'}});
-function harness(file, responses, {search='', slug='', protocol='http:', standalone=false}={}) {
+function harness(file, responses, {search='', slug='', protocol='http:', standalone=false, production=false}={}) {
   const calls=[];
   const location={protocol,search};
   const window={location};
@@ -19,7 +19,7 @@ function harness(file, responses, {search='', slug='', protocol='http:', standal
     if(next instanceof Error) throw next;
     return next;
   };
-  const document={body:{dataset:{restaurantSlug:slug}},querySelector:()=>standalone?{content:'standalone'}:null};
+  const document={body:{dataset:{restaurantSlug:slug}},querySelector:()=>standalone?{content:'standalone'}:production?{content:'production'}:null};
   runInNewContext(source[file], {window, location, document, fetch, URLSearchParams, AbortController, AbortSignal, Headers, setTimeout, clearTimeout}, {filename:file});
   return {api:window.RomanoPublicAPI ?? window.RomanoAPI,calls};
 }
@@ -167,4 +167,11 @@ test('Read-only CSRF errors are not automatically retried; mutations never retry
 test('Public menu API refuses redirects and uses explicit no-store requests',async()=>{
  const {api,calls}=publicClient([json(200,{data:{products:[]}})]);
  await api.load('romano','en');assert.equal(calls[0].options.cache,'no-store');assert.equal(calls[0].options.redirect,'error');
+});
+
+test('Production must never silently fall back to standalone sample data on a missing API',async()=>{
+  const customer=publicClient([text(404)],{production:true});
+  await assert.rejects(customer.api.load('romano','fa'),{status:404});
+  const admin=adminClient([text(404)],{production:true});
+  await assert.rejects(admin.api.detect(),/Production authentication service unavailable/);
 });
