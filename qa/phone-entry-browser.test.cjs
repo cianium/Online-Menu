@@ -128,5 +128,45 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     console.log('PASS auth entry '+scenario+' in all four locales (mocked API)');
    }finally{await ctx.close();}
   }
+  // A production admin entry must stay isolated and usable even when the public catalog is unavailable.
+  const prod=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{
+   let releaseCatalog,releaseIdentity;
+   const catalogGate=new Promise(resolve=>{releaseCatalog=resolve;});
+   const identityGate=new Promise(resolve=>{releaseIdentity=resolve;});
+   let catalogRequested=false,identityRequested=false;
+   await prod.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==base.origin)return route.abort();
+    const p=url.pathname;
+    if(p==='/'&&url.searchParams.get('login')==='admin'){
+     const response=await route.fetch();
+     const html=(await response.text()).replace('</head>','<meta name="online-menu-mode" content="production"></head>');
+     return route.fulfill({response,body:html});
+    }
+    if(!p.startsWith('/api/v1/'))return route.continue();
+    if(p.startsWith('/api/v1/public/restaurants/')){
+     catalogRequested=true;await catalogGate;
+     return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({data:null,error:{code:'UNAVAILABLE'}})});
+    }
+    if(p==='/api/v1/auth/me'){identityRequested=true;await identityGate;}
+    const data=p==='/api/v1/auth/admin/status'?{enabled:true,configured:true}:p==='/api/v1/auth/phone/status'?{enabled:false}:null;
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data,error:null})});
+   });
+   const page=await prod.newPage();
+   await page.goto(new URL('?login=admin',base).href,{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.documentElement.classList.contains('auth-entry-only'));
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   const started=Date.now();
+   while(!catalogRequested||!identityRequested){assert.ok(Date.now()-started<5000,'auth must start without catalog completion');await new Promise(r=>setTimeout(r,25));}
+   releaseIdentity();
+   await page.locator('#admin-auth-entry').waitFor({state:'visible'});
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   releaseCatalog();
+   await page.waitForFunction(()=>menuDataMode==='unavailable');
+   assert.equal(await page.locator('#admin-auth-entry').isVisible(),true);
+   assert.equal(await page.locator('#main-content').isVisible(),false);
+   console.log('PASS production admin entry independent from unavailable catalog and pre-auth menu hidden');
+  }finally{await prod.close();}
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
