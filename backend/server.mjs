@@ -6,6 +6,7 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { requestBudgetKey, requestBudgetLimit } from './lib/request-budget.mjs';
 import fastifyStatic from '@fastify/static';
 import argon2 from 'argon2';
 import pg from 'pg';
@@ -24,6 +25,7 @@ import { phoneAuthConfig, registerPhoneAuth } from './lib/phone-auth.mjs';
 import { managedSms } from './lib/sms-settings.mjs';
 import { adminTotpKey } from './lib/admin-totp.mjs';
 import { registerAdminAuth } from './lib/admin-auth.mjs';
+import { registerVpsQr } from './lib/vps-qr.mjs';
 const adminKey=adminTotpKey(process.env);
 const phoneAuth = phoneAuthConfig(process.env);
 
@@ -100,6 +102,8 @@ const translationStores = {
     },
     async save(id, { rows, hash }) {
       return inTransaction(async client => {
+        const owner = (await client.query('select restaurant_id from products where id = $1', [id])).rows[0];
+        if (!owner || !await lockCatalog(client, owner.restaurant_id)) return false;
         await client.query('select 1 from products where id = $1 for update', [id]);
         const fa = (await client.query(`select name, description, badge_label from product_translations where product_id = $1 and language_code = 'fa'`, [id])).rows[0];
         if (!fa || hashFields('product', { name: fa.name, description: fa.description, badge: fa.badge_label }) !== hash) return false; // edited meanwhile
@@ -129,6 +133,8 @@ const translationStores = {
     },
     async save(id, { rows, hash }) {
       return inTransaction(async client => {
+        const owner = (await client.query('select restaurant_id from categories where id = $1', [id])).rows[0];
+        if (!owner || !await lockCatalog(client, owner.restaurant_id)) return false;
         await client.query('select 1 from categories where id = $1 for update', [id]);
         const fa = (await client.query(`select name from category_translations where category_id = $1 and language_code = 'fa'`, [id])).rows[0];
         if (!fa || hashFields('category', { name: fa.name }) !== hash) return false;
@@ -313,7 +319,7 @@ await app.register(helmet, {
   },
   crossOriginEmbedderPolicy: false
 });
-await app.register(rateLimit, { max: 100, timeWindow: '1 minute', keyGenerator: request => request.ip });
+await app.register(rateLimit, { max: requestBudgetLimit, timeWindow: '1 minute', keyGenerator: requestBudgetKey });
 
 // The Vercel deployment uses backend/ as its root and only serves API routes.
 // Static customer/admin files are deployed independently by romano-web.
@@ -389,6 +395,7 @@ const productCreateSchema = z.object(productBase);
 const productPatchSchema = z.object(productBase).partial();
 
 const snapshotSchema = z.object({
+  baseRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   // "replace" makes the payload authoritative (rows missing from it are deleted); "merge" never deletes.
   mode: z.enum(['merge', 'replace']).optional().default('merge'),
   restaurant: settingsSchema.partial().optional(),
@@ -490,8 +497,8 @@ async function writeRestaurantTranslations(client, restaurantId, rawTranslations
   }
 }
 
-async function loadRestaurantTranslations(restaurantId) {
-  const rows = (await db(`select language_code, name, tagline, description, address from restaurant_translations where restaurant_id = $1`, [restaurantId])).rows;
+async function loadRestaurantTranslations(restaurantId, query = db) {
+  const rows = (await query(`select language_code, name, tagline, description, address from restaurant_translations where restaurant_id = $1`, [restaurantId])).rows;
   const out = {};
   for (const row of rows) {
     const entry = {};
@@ -501,14 +508,14 @@ async function loadRestaurantTranslations(restaurantId) {
   return out;
 }
 
-async function loadCatalog(restaurantId, { onlyActive }) {
-  const categories = await db(
+async function loadCatalog(restaurantId, { onlyActive }, query = db) {
+  const categories = await query(
     `select c.id, c.slug, c.image_url, c.sort_order, c.active,
             coalesce(jsonb_agg(jsonb_build_object('language', ct.language_code, 'name', ct.name)) filter (where ct.language_code is not null), '[]'::jsonb) as translations
        from categories c left join category_translations ct on ct.category_id = c.id
       where c.restaurant_id = $1 ${onlyActive ? 'and c.active = true' : ''}
-      group by c.id order by c.sort_order, c.created_at`, [restaurantId]);
-  const products = await db(
+      group by c.id order by c.sort_order, c.created_at, c.id`, [restaurantId]);
+  const products = await query(
     `select p.id, p.slug, p.price, p.image_url, p.rating, p.featured, p.active, p.sort_order,
             c.id as category_uuid, c.slug as category_slug,
             coalesce(jsonb_agg(jsonb_build_object('language', pt.language_code, 'name', pt.name, 'description', pt.description, 'badge', pt.badge_label)) filter (where pt.language_code is not null), '[]'::jsonb) as translations
@@ -516,7 +523,7 @@ async function loadCatalog(restaurantId, { onlyActive }) {
        join categories c on c.id = p.category_id ${onlyActive ? 'and c.active = true' : ''}
        left join product_translations pt on pt.product_id = p.id
       where p.restaurant_id = $1 ${onlyActive ? 'and p.active = true' : ''}
-      group by p.id, c.id order by c.sort_order, p.sort_order, p.created_at`, [restaurantId]);
+      group by p.id, c.id order by c.sort_order, p.sort_order, p.created_at, p.id`, [restaurantId]);
   return { categories: categories.rows, products: products.rows };
 }
 
@@ -542,14 +549,16 @@ function shapeCatalog({ categories, products }, lang) {
   return { categories: shapedCategories, products: shapedProducts };
 }
 
-async function tenantData(membership) {
-  const [restaurantRow, translations, catalog] = await Promise.all([
-    db('select * from restaurants where id = $1', [membership.restaurant_id]),
-    loadRestaurantTranslations(membership.restaurant_id),
-    loadCatalog(membership.restaurant_id, { onlyActive: false })
-  ]);
+async function tenantData(membership, query) {
+  if (!query) return inTransaction(async client => {
+    await client.query('set transaction isolation level repeatable read read only');
+    return tenantData(membership, client.query.bind(client));
+  });
+  const restaurantRow = await query('select * from restaurants where id = $1', [membership.restaurant_id]);
+  const translations = await loadRestaurantTranslations(membership.restaurant_id, query);
+  const catalog = await loadCatalog(membership.restaurant_id, { onlyActive: false }, query);
   const r = restaurantRow.rows[0] || {};
-  return {
+  const data = {
     restaurant: {
       id: r.id, slug: r.slug, name: r.name, tagline: r.tagline || '', description: r.description || '', logo_url: r.logo_url || '',
       instagram: r.instagram_url || '', phone: r.phone || '', address: r.address || '', timezone: r.timezone, currency: r.currency,
@@ -557,13 +566,27 @@ async function tenantData(membership) {
     },
     ...shapeCatalog(catalog, 'fa')
   };
+  // A deterministic revision of the values an administrator actually edits.
+  // PostgreSQL may return the same translation rows in a different order.
+  const canonical = JSON.stringify(data, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
+  return { ...data, revision: sha256(canonical) };
+}
+
+async function lockCatalog(client, restaurantId) {
+  return (await client.query('select * from restaurants where id = $1 for update', [restaurantId])).rows[0];
 }
 
 /* ---------- routes ---------- */
 
 async function routes(api) {
   api.addHook('onRequest', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); });
-  api.addHook('preHandler', requireCsrf);
+  // Public QR mutations replace CSRF with an exact configured HTTPS Origin check.
+  api.addHook('preHandler', async request => {
+    if (!request.routeOptions.config?.vpsQrGuest) await requireCsrf(request);
+  });
 
   /** Registers both /admin/restaurants/:restaurantId<suffix> (canonical) and /admin<suffix> (default restaurant). */
   function adminRoute(method, suffix, minimum, handler, options = {}) {
@@ -574,6 +597,8 @@ async function routes(api) {
     api[method](`/admin/restaurants/:restaurantId${suffix}`, options, wrapped);
     api[method](`/admin${suffix}`, options, wrapped);
   }
+
+  if (api.prefix === "/api/v1") registerVpsQr(api,{adminRoute,db,transaction:inTransaction,ok,cookieBase,audit,publicOrigin:process.env.ROMANO_VPS_PUBLIC_ORIGIN});
 
   api.get('/health', async (request, reply) => {
     try {
@@ -737,7 +762,10 @@ async function routes(api) {
 
     const jobs = createJobCollector();
     await inTransaction(async client => {
-      const previousRestaurant = (await client.query('select * from restaurants where id = $1 for update', [rid])).rows[0];
+      const previousRestaurant = await lockCatalog(client, rid);
+      if (input.baseRevision && (await tenantData(membership, client.query.bind(client))).revision !== input.baseRevision) {
+        throw httpError(409, 'The menu changed since it was opened. Reload before saving.', 'REMOTE_CATALOG_CONFLICT');
+      }
       if (!hasRole(membership.role, 'manager')) {
         const existingCategories = (await client.query('select slug from categories where restaurant_id = $1', [rid])).rows.map(row => row.slug);
         const existingProducts = (await client.query('select slug from products where restaurant_id = $1', [rid])).rows.map(row => row.slug);
@@ -803,9 +831,10 @@ async function routes(api) {
 
   const updateSettings = async ({ request, reply, session, membership }) => {
     const input = settingsSchema.parse(request.body);
-    const before = (await db('select name, tagline, description, address from restaurants where id = $1', [membership.restaurant_id])).rows[0];
-    const settingsChanged = hashFields('restaurant', before || {}) !== hashFields('restaurant', { name: input.name, tagline: input.tagline ?? '', description: input.description ?? '', address: input.address ?? '' });
+    let settingsChanged = false;
     await inTransaction(async client => {
+      const before = await lockCatalog(client, membership.restaurant_id);
+      settingsChanged = hashFields('restaurant', before || {}) !== hashFields('restaurant', { name: input.name, tagline: input.tagline ?? '', description: input.description ?? '', address: input.address ?? '' });
       await client.query(
         `update restaurants set name = $1, tagline = $2, description = $3, phone = $4, address = $5, instagram_url = $6, currency = coalesce($7, currency) where id = $8`,
         [input.name, input.tagline ?? '', input.description ?? '', input.phone ?? '', input.address ?? '', input.instagram || null, input.currency || null, membership.restaurant_id]);
@@ -823,6 +852,7 @@ async function routes(api) {
   adminRoute('post', '/categories', 'editor', async ({ request, reply, session, membership }) => {
     const input = categoryCreateSchema.parse(request.body);
     const created = await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
       const row = await client.query(
         `insert into categories(restaurant_id, slug, image_url, sort_order, active) values($1,$2,$3,$4,$5) returning id, slug`,
         [membership.restaurant_id, slugify(input.slug || input.name, 'category'), cleanImageUrl(input.image), input.sortOrder ?? 0, input.active ?? true]);
@@ -838,11 +868,12 @@ async function routes(api) {
   adminRoute('patch', '/categories/:id', 'editor', async ({ request, reply, session, membership }) => {
     const { id } = idParams.parse(request.params);
     const input = categoryPatchSchema.parse(request.body);
-    const found = await db('select id, slug, image_url, sort_order, active from categories where id = $1 and restaurant_id = $2', [id, membership.restaurant_id]);
-    const current = found.rows[0];
-    if (!current) throw httpError(404, 'Category not found.', 'NOT_FOUND');
     let categoryTextChanged = false;
     await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
+      const found = await client.query('select id, slug, image_url, sort_order, active from categories where id = $1 and restaurant_id = $2', [id, membership.restaurant_id]);
+      const current = found.rows[0];
+      if (!current) throw httpError(404, 'Category not found.', 'NOT_FOUND');
       await client.query(
         `update categories set slug = $1, image_url = $2, sort_order = $3, active = $4 where id = $5 and restaurant_id = $6`,
         [input.slug !== undefined ? slugify(input.slug, 'category') : current.slug,
@@ -858,25 +889,29 @@ async function routes(api) {
 
   adminRoute('delete', '/categories/:id', 'manager', async ({ request, reply, session, membership }) => {
     const { id } = idParams.parse(request.params);
-    const attached = await db('select count(*)::int as count from products where category_id = $1 and restaurant_id = $2', [id, membership.restaurant_id]);
-    if (attached.rows[0].count > 0) throw httpError(409, 'Move or delete products before deleting this category.', 'CATEGORY_NOT_EMPTY');
-    const result = await db('delete from categories where id = $1 and restaurant_id = $2 returning id', [id, membership.restaurant_id]);
-    if (!result.rows[0]) throw httpError(404, 'Category not found.', 'NOT_FOUND');
+    await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
+      const attached = await client.query('select count(*)::int as count from products where category_id = $1 and restaurant_id = $2', [id, membership.restaurant_id]);
+      if (attached.rows[0].count > 0) throw httpError(409, 'Move or delete products before deleting this category.', 'CATEGORY_NOT_EMPTY');
+      const result = await client.query('delete from categories where id = $1 and restaurant_id = $2 returning id', [id, membership.restaurant_id]);
+      if (!result.rows[0]) throw httpError(404, 'Category not found.', 'NOT_FOUND');
+    });
     await audit(membership, session.user_id, 'category.deleted', 'category', id);
     return reply.send(ok({ deleted: true }, request.id));
   });
 
   /* --- admin: products --- */
 
-  const assertCategoryOwned = async (categoryId, restaurantId) => {
-    const found = await db('select id from categories where id = $1 and restaurant_id = $2', [categoryId, restaurantId]);
+  const assertCategoryOwned = async (client, categoryId, restaurantId) => {
+    const found = await client.query('select id from categories where id = $1 and restaurant_id = $2', [categoryId, restaurantId]);
     if (!found.rows[0]) throw httpError(422, 'Category does not belong to this restaurant.', 'INVALID_CATEGORY');
   };
 
   adminRoute('post', '/products', 'editor', async ({ request, reply, session, membership }) => {
     const input = productCreateSchema.parse(request.body);
-    await assertCategoryOwned(input.categoryId, membership.restaurant_id);
     const created = await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
+      await assertCategoryOwned(client, input.categoryId, membership.restaurant_id);
       const row = await client.query(
         `insert into products(restaurant_id, category_id, slug, price, image_url, badge_code, rating, featured, active, sort_order)
          values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id, slug`,
@@ -894,17 +929,18 @@ async function routes(api) {
   adminRoute('patch', '/products/:id', 'editor', async ({ request, reply, session, membership }) => {
     const { id } = idParams.parse(request.params);
     const input = productPatchSchema.parse(request.body);
-    const found = await db(
-      `select p.id, p.category_id, p.slug, p.price, p.image_url, p.badge_code, p.rating, p.featured, p.active, p.sort_order,
-              pt.name as fa_name, pt.description as fa_description, pt.badge_label as fa_badge
-         from products p left join product_translations pt on pt.product_id = p.id and pt.language_code = 'fa'
-        where p.id = $1 and p.restaurant_id = $2`, [id, membership.restaurant_id]);
-    const current = found.rows[0];
-    if (!current) throw httpError(404, 'Product not found.', 'NOT_FOUND');
-    if (input.categoryId) await assertCategoryOwned(input.categoryId, membership.restaurant_id);
-    const badge = input.badge !== undefined ? input.badge : current.fa_badge;
     let productTextChanged = false;
     await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
+      const found = await client.query(
+        `select p.id, p.category_id, p.slug, p.price, p.image_url, p.badge_code, p.rating, p.featured, p.active, p.sort_order,
+                pt.name as fa_name, pt.description as fa_description, pt.badge_label as fa_badge
+           from products p left join product_translations pt on pt.product_id = p.id and pt.language_code = 'fa'
+          where p.id = $1 and p.restaurant_id = $2`, [id, membership.restaurant_id]);
+      const current = found.rows[0];
+      if (!current) throw httpError(404, 'Product not found.', 'NOT_FOUND');
+      if (input.categoryId) await assertCategoryOwned(client, input.categoryId, membership.restaurant_id);
+      const badge = input.badge !== undefined ? input.badge : current.fa_badge;
       await client.query(
         `update products set category_id = $1, slug = $2, price = $3, image_url = $4, badge_code = $5, rating = $6, featured = $7, active = $8, sort_order = $9
           where id = $10 and restaurant_id = $11`,
@@ -924,8 +960,11 @@ async function routes(api) {
 
   adminRoute('delete', '/products/:id', 'manager', async ({ request, reply, session, membership }) => {
     const { id } = idParams.parse(request.params);
-    const result = await db('delete from products where id = $1 and restaurant_id = $2 returning id', [id, membership.restaurant_id]);
-    if (!result.rows[0]) throw httpError(404, 'Product not found.', 'NOT_FOUND');
+    await inTransaction(async client => {
+      await lockCatalog(client, membership.restaurant_id);
+      const result = await client.query('delete from products where id = $1 and restaurant_id = $2 returning id', [id, membership.restaurant_id]);
+      if (!result.rows[0]) throw httpError(404, 'Product not found.', 'NOT_FOUND');
+    });
     await audit(membership, session.user_id, 'product.deleted', 'product', id);
     return reply.send(ok({ deleted: true }, request.id));
   });

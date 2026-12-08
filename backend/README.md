@@ -26,3 +26,24 @@ Set `ANTHROPIC_API_KEY` (server only) and optionally `TRANSLATION_MODEL` in `bac
 
 ## Tests
 `npm test` (unit tests for the dependency-free helpers in `backend/lib`). **The HTTP routes and SQL have not been run against a live PostgreSQL yet** — see `docs/PRODUCTION_STATUS.md`.
+
+### Table QR on a Fastify/VPS installation
+
+Apply additive migration `009_vps_qr_ordering.sql` via the usual backend migrator.
+Set `ROMANO_VPS_PUBLIC_ORIGIN` to the exact public HTTPS origin that serves this
+app (for example `https://menu.example.com`). No host or forwarded header is
+used to choose the printed origin. Leaving it unset disables printing and new
+guest orders. The application stores each restaurant's generated QR signing
+key in PostgreSQL; keep the database backups private and consistent.
+
+In **Restaurant settings → Tables and QR**, create a table, then enable QR
+ordering after publishing a menu with at least one active, priced product. Open
+the QR in a separate guest browser: place a **pay-at-restaurant** order and
+check it appears in the admin order board. As staff advances the status, the
+guest view reads it from the same table session. Rotating a QR invalidates the
+printed code and existing sessions; disabling ordering revokes its sessions.
+Neither action deletes already submitted orders or their price/item snapshots.
+
+Online settlement and connected chat are not provided by this local QR module.
+Hosted Supabase features and credentials are unchanged. Do not copy production
+secrets, enable live ordering, or test real payments as part of a rehearsal.

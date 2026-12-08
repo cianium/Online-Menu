@@ -22,7 +22,7 @@
    document.head.append(style);
   }
   const script=document.createElement('script'),url=new URL('phone-auth.js',entryUrl);
-  url.searchParams.set('v','auth-entry-3');
+  url.searchParams.set('v','auth-entry-4');
   script.src=url.href;
   script.onload=()=>window.RomanoPhoneAuth?.boot(phoneLaunch);
   script.onerror=()=>{phoneLoading=false;script.remove();document.documentElement.classList.remove('auth-entry-only');};
