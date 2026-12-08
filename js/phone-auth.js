@@ -275,6 +275,7 @@
     if(!fresh?.user){guest();return;}
     host.replaceChildren();panels.renderIdentity(host,fresh.user,language);
     const history=el('p','profile-empty');history.textContent=w.offline;host.append(history);
+    if(!fresh.membership&&fresh.user.phone)window.RomanoCustomerClub?.mount(host,restaurantSlug,request,()=>current()&&session===fresh&&!profileLogoutPending);
     const error=el('p','profile-error');error.setAttribute('role','alert');
     const logout=button('logout','feedback-save profile-logout',async()=>{
      if(profileLogoutPending||!current())return;profileLogoutPending=true;logout.disabled=true;error.textContent='';

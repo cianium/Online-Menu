@@ -1,0 +1,12 @@
+#vps-club-list { display:grid; gap:.75rem; margin-block:1rem }
+#vps-club-list article { min-width:0; overflow-wrap:anywhere }
+#vps-club-list form,.vps-receipt-dialog form { display:grid; gap:.75rem }
+#vps-club-list textarea { display:block; width:100%; min-height:4rem }
+.vps-receipt-dialog {
+ inline-size:min(28rem, calc(100vw - 2rem)); max-block-size:calc(100dvh - 2rem);
+ margin:auto; padding:1.25rem; border:1px solid #6c5948; border-radius:1rem;
+ background:#211b16; color:#f8efe6; text-align:start; overflow:auto;
+}
+.vps-receipt-dialog::backdrop { background:#0009 }
+.vps-receipt-dialog label:not(:has(input[type=checkbox])) { display:grid; gap:.3rem }
+.vps-receipt-dialog h2 { margin-block:0 .6rem }

@@ -1,5 +1,5 @@
 importScripts("./js/sw-cache.js");
-const CACHE_NAME = `${menuCachePrefix}r32-auth-entry-isolation`;
+const CACHE_NAME = `${menuCachePrefix}r33-connected-club`;
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -33,6 +33,7 @@ const CORE_ASSETS = [
   "./js/demo-review.js",
   "./js/demo-members.js",
   "./js/phone-auth.js",
+  "./js/customer-club.js",
   "./js/auth-entry-gate.js",
   "./js/customer-entry.js",
   "./assets/images/logo/brand-mark-144.webp",

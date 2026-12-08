@@ -9,9 +9,11 @@ const createLiveClient=function liveFactory(root,mode){
   const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
   const time=v=>integer(v,0,8640000000000000);
   const object=v=>Boolean(v&&typeof v==="object"&&!Array.isArray(v));
+  const localPrefix="vps:";
+  const localBinding=value=>typeof value==="string"&&value.startsWith(localPrefix)&&uuid.test(value.slice(localPrefix.length));
   function binding(){
     if(disabled)return null;
-    try{const v=root.sessionStorage.getItem(KEY);return typeof v==="string"&&hex.test(v)?v:null;}catch{return null;}
+    try{const v=root.sessionStorage.getItem(KEY);return typeof v==="string"&&(hex.test(v)||localBinding(v))?v:null;}catch{return null;}
   }
   function clearBinding(){
     disabled=true;try{root.sessionStorage.removeItem(KEY);}catch{}
@@ -20,6 +22,11 @@ const createLiveClient=function liveFactory(root,mode){
     clearBinding();
     if(typeof value!=="string"||!hex.test(value))return false;
     try{root.sessionStorage.setItem(KEY,value);disabled=false;return true;}catch{return false;}
+  }
+  function setVpsBinding(sessionId){
+    clearBinding();
+    if(typeof sessionId!=="string"||!uuid.test(sessionId))return false;
+    try{root.sessionStorage.setItem(KEY,localPrefix+sessionId.toLowerCase());disabled=false;return true;}catch{return false;}
   }
   function metadata(c){
     if(!object(c)||typeof c.id!=="string"||!uuid.test(c.id)||typeof c.tableId!=="string"||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(c.tableId)||
@@ -53,7 +60,9 @@ const createLiveClient=function liveFactory(root,mode){
   const errors=new Set(["CONNECT_EXPIRED","CONNECT_NOT_FOUND","CONNECT_FORBIDDEN","CONNECT_UNAVAILABLE","CONNECT_INVALID_MESSAGE","CONNECT_INVALID_REQUEST","CONNECT_RATE_LIMIT","CONNECT_IDEMPOTENCY_CONFLICT","CONNECT_MESSAGE_LIMIT","CONNECT_INACTIVE"]);
   async function request(s,payload){
     check(s);let response,body;
-    const headers={Accept:"application/json","X-Romano-Connect-Binding":s};
+    const headers={Accept:"application/json"};
+    if(localBinding(s))headers["X-Romano-Vps-Visit"]=s.slice(localPrefix.length);
+    else headers["X-Romano-Connect-Binding"]=s;
     if(payload!==undefined)headers["Content-Type"]="application/json";
     try{
       response=await root.fetch("/api/v1/orders/connect",{method:payload===undefined?"GET":"POST",headers,credentials:"same-origin",cache:"no-store",redirect:"error",signal:root.AbortSignal.timeout(10000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});
@@ -68,7 +77,7 @@ const createLiveClient=function liveFactory(root,mode){
     }
     return snapshot(body?.data);
   }
-  return Object.freeze({binding,clearBinding,setBinding,sessionForCurrent,snapshot,inbox,get:s=>request(s),send:(s,clientId,text,language)=>request(s,{clientId,text,language})});
+  return Object.freeze({binding,clearBinding,setBinding,setVpsBinding,sessionForCurrent,snapshot,inbox,get:s=>request(s),send:(s,clientId,text,language)=>request(s,{clientId,text,language})});
 };
 const createPoller=function createPoller(root,refresh,{interval=5000,maxDelay=30000,visible=()=>true}={}){
   let stopped=false,running=false,timer=null,delay=interval,queued=false;

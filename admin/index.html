@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="auth-entry-gate.css?v=auth-entry-3">
 
     <noscript><link rel="stylesheet" href="../css/no-script.css"></noscript>
+    <link rel="stylesheet" href="club-receipts.css">
 </head>
 
 
@@ -300,6 +301,11 @@
                             <details class="revenue-table" id="revenue-ranking" hidden><summary>پنج قلم پر‌سفارش بر اساس تعداد</summary><ol id="revenue-top-items" data-admin-user-text="true"></ol></details>
                             <details class="revenue-table"><summary>جدول داده‌های نمودار</summary><div class="revenue-table-scroll" tabindex="0" role="region" aria-label="جدول داده‌های نمودار"><table><thead><tr><th scope="col">بازه گزارش</th><th scope="col">مبلغ سفارش</th><th scope="col">تعداد سفارش‌های نمونه</th><th scope="col">میانگین مبلغ سفارش</th></tr></thead><tbody id="revenue-table-body" data-admin-user-text="true"></tbody></table></div></details>
                         </div>
+                    </article>
+                    <article class="panel overview-revenue" id="vps-finance" hidden aria-labelledby="vps-finance-title">
+                        <div class="revenue-heading"><div><h2 id="vps-finance-title">رشد درآمد خالص</h2><p>فقط دریافت و استرداد حضوری ثبت‌شده، به وقت تهران</p></div></div>
+                        <div class="revenue-filters"><label><span>بازه گزارش</span><select id="vps-finance-days"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option></select></label><button class="secondary-button" id="vps-finance-refresh" type="button">به‌روزرسانی</button></div>
+                        <p id="vps-finance-status" role="status"></p><div id="vps-finance-result"></div>
                     </article>
                     <article class="panel overview-orders"><h2>سفارش‌های در جریان</h2><strong id="overview-order-count" class="stat-value">—</strong><p id="overview-order-note">داده زنده در دسترس نیست.</p><dl class="overview-order-breakdown" id="overview-order-breakdown" hidden><div><dt>جدید</dt><dd data-order-metric="submitted">—</dd></div><div><dt>در آشپزخانه</dt><dd data-order-metric="preparing">—</dd></div><div><dt>آماده</dt><dd data-order-metric="ready">—</dd></div><div><dt>سرو یا تحویل‌شده</dt><dd data-order-metric="other">—</dd></div></dl><button type="button" class="secondary-button" data-page-target="orders">سفارش‌ها</button></article>
                     <article class="panel overview-rating"><h2>امتیاز رستوران</h2><strong id="overview-rating-value" class="stat-value">—</strong><p id="overview-rating-note">امتیاز تأییدشده در دسترس نیست.</p><p id="overview-rating-comment" data-admin-user-text="true" class="review-comment" hidden></p><div id="overview-rating-actions" hidden><button type="button" class="secondary-button" data-rating-action="approve">تأیید امتیاز آزمایشی</button><button type="button" class="secondary-button" data-rating-action="reject">رد امتیاز آزمایشی</button></div></article>
@@ -654,6 +660,14 @@
                 <div class="page-heading page-heading-row"><div><span class="page-eyebrow">باشگاه مشتریان</span><h1 id="loyalty-title">قوانین و کمپین‌ها</h1><p>پیش‌نویس قوانین تخفیف و پیامک را مدیریت کنید.</p></div><button type="button" class="primary-button" id="loyalty-add">+ قانون جدید</button></div>
                 <p class="panel loyalty-notice" id="loyalty-local-notice">این بخش فقط پیش‌نویس محلی است؛ ارسال پیامک، اعمال تخفیف و اطلاعات اعضای واقعی به سرویس سرور نیاز دارد.</p>
                 <section class="panel" id="demo-members-panel" hidden aria-labelledby="demo-members-title"><h2 id="demo-members-title">اعضای آزمایشی باشگاه مشتریان</h2><p>فقط اطلاعات ساختگی همین مرورگر؛ عضویت و سفارش واقعی نیست.</p><p><a class="secondary-button" id="demo-customer-entry-link" href="../?qr=demo" target="_blank" rel="noopener noreferrer">باز کردن ورود آزمایشی مشتری</a></p><div id="demo-members-list"></div></section>
+                <section class="panel" id="vps-club-admin" hidden aria-labelledby="vps-club-title">
+                    <h2 id="vps-club-title">مدیریت اعضای باشگاه</h2><p>هر سفارش با دریافت ثبت‌شده، یک امتیاز. استرداد کامل امتیاز آن سفارش را برمی‌گرداند.</p>
+                    <form id="vps-club-search" class="revenue-filters"><label><span>جست‌وجوی نام یا موبایل</span><input name="q" maxlength="80"></label><button class="secondary-button">جست‌وجو</button></form>
+                    <p id="vps-club-status" role="status"></p><div id="vps-club-list"></div>
+                    <button class="secondary-button" type="button" id="vps-club-prev" hidden>صفحه قبل</button>
+                    <button class="secondary-button" type="button" id="vps-club-next" hidden>صفحه بعد</button>
+                </section>
+                <div id="vps-discounts"></div>
                 <section class="panel loyalty-sms-readiness" aria-labelledby="loyalty-sms-title"><h2 id="loyalty-sms-title">تنظیمات پیامکی</h2><p>Body ID ورود برای پیامک تأیید شماره است. ارسال کمپین به الگوی جداگانه و اتصال اختصاصی باشگاه نیاز دارد.</p><p>ارسال واقعی نیازمند رضایت دریافت پیامک، لغو عضویت و نگهداری کلید سرویس در سرور است.</p></section>
                 <p class="panel" id="loyalty-connected" hidden>مدیریت اعضا و ارسال کمپین در نسخهٔ متصل در دسترس نیست.</p>
                 <form class="settings-form" id="loyalty-form" hidden>
@@ -1446,7 +1460,7 @@
 <script src="../js/data.js"></script>
 <script src="../js/money.js"></script>
 <script src="admin-i18n.js"></script>
-<script src="api.js?v=auth-entry-3"></script>
+<script src="api.js?v=connected-club-1"></script>
 <script src="admin-stage12-model.js"></script>
 <script src="admin.js?v=vps-catalog-1"></script>
 <script src="demo-backup-model.js"></script>
@@ -1454,7 +1468,7 @@
 <script src="workspace.js"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="../js/cart-checkout.js"></script>
-<script src="orders.js?v=vps-qr-1"></script>
+<script src="orders.js?v=connected-receipts-1"></script>
 <script src="sms-settings.js"></script>
 <script src="../js/demo-review.js"></script>
 <script src="../js/demo-members.js"></script>
@@ -1468,6 +1482,9 @@
 <script src="demo-branches.js"></script>
 <script src="revenue-model.js"></script>
 <script src="revenue.js"></script>
+<script src="club-receipts.js"></script>
+
+<script src="discounts-vps.js"></script>
 
 </body>
 
