@@ -210,6 +210,55 @@
   let orderNotes = "";
   const zeroItems=new Set();
   let couponCode="",appliedCoupon="";
+  let liveQuote=null,quotePending=false,quoteNeedsReview=false,quoteNotice="";
+  const quoteCopy={
+    fa:{wait:"در حال بررسی تخفیف…",review:"سبد یا قیمت تغییر کرده است. تخفیف را دوباره بررسی یا حذف کنید.",error:"بررسی تخفیف انجام نشد. دوباره تلاش کنید."},
+    en:{wait:"Checking discount…",review:"Your cart or price changed. Recheck or remove the discount.",error:"The discount could not be checked. Try again."},
+    tr:{wait:"İndirim kontrol ediliyor…",review:"Sepet veya fiyat değişti. İndirimi yeniden kontrol edin veya kaldırın.",error:"İndirim kontrol edilemedi. Tekrar deneyin."},
+    ar:{wait:"جارٍ التحقق من الخصم…",review:"تغيّرت السلة أو الأسعار. تحقّق من الخصم مجدداً أو أزله.",error:"تعذّر التحقق من الخصم. حاول مجدداً."}
+  };
+  const quoteText=key=>(quoteCopy[lang()]||quoteCopy.fa)[key];
+  const supportsLiveDiscount=()=>!standalone&&!isDemo()&&tableSession?.discountSupported===true;
+  const orderItems=()=>visibleCartEntries().sort(([left],[right])=>left.localeCompare(right)).map(([productId,quantity])=>({ productId,quantity,modifiers:[] }));
+  const quoteContext=()=>JSON.stringify([tableSession?.sessionId,lang(),orderItems().map(({productId,quantity})=>[productId,quantity,product(productId)?.price])]);
+  const quoteMoney=(value,q)=>window.OnlineMenuMoney.formatMinor(value,{currency:q.currencyCode,exponent:q.currencyExponent,language:lang()});
+  function clearLiveDiscount(){
+    liveQuote=null;quoteNeedsReview=false;quoteNotice="";couponCode="";
+    document.querySelector("#hp-code").value="";
+    showMessage("");
+    render();
+  }
+  async function applyLiveDiscount(code){
+    if(quotePending||submitting||!count())return;
+    if(liveQuote){clearLiveDiscount();return;}
+    if(!/^[A-Z0-9][A-Z0-9_-]{1,23}$/.test(code)){
+      quoteNotice="invalid";render();return;
+    }
+    const context=quoteContext();
+    quotePending=true;quoteNotice="";render();
+    try{
+      const response=await fetch("/api/v1/orders/quote",{method:"POST",credentials:"include",cache:"no-store",redirect:"error",
+        headers:{"content-type":"application/json",accept:"application/json"},
+        body:JSON.stringify({discountCode:code,language:lang(),items:orderItems()}),signal:AbortSignal.timeout(10000)});
+      const payload=await response.json().catch(()=>null);
+      if(!supportsLiveDiscount()||quoteContext()!==context){quoteNeedsReview=true;quoteNotice="review";return;}
+      if(!response.ok){
+        quoteNotice=payload?.error?.code==="DISCOUNT_UNAVAILABLE"?"invalid":"error";
+        return;
+      }
+      const q=payload?.data;
+      if(q?.discountCode!==code||!/^[a-f0-9]{64}$/.test(q.quoteId)||
+        !Number.isSafeInteger(q.subtotalMinor)||!Number.isSafeInteger(q.discountMinor)||!Number.isSafeInteger(q.totalMinor)||
+        q.discountMinor<=0||q.totalMinor<=0||q.subtotalMinor-q.discountMinor!==q.totalMinor||
+        !/^[A-Z]{3}$/.test(q.currencyCode)||!Number.isInteger(q.currencyExponent)||q.currencyExponent<0||q.currencyExponent>3) {
+        quoteNotice="error";return;
+      }
+      liveQuote={...q,context};quoteNeedsReview=false;couponCode=code;
+      document.querySelector("#hp-code").value=code;
+      showMessage("");
+    }catch{quoteNotice="error";}
+    finally{quotePending=false;render();}
+  }
   const extra={"fa":["تخفیف","کد تخفیف","اعمال","کد نامعتبر یا بدون تخفیف","امتیاز وفاداری","","پذیرفته شد","انجام شد","","","","حذف تخفیف"],"en":["Discount","Promo code","Apply","Invalid code or no discount","Loyalty points","","Accepted","Completed","","","","Remove discount"],"tr":["İndirim","İndirim kodu","Uygula","Geçersiz kod veya indirim yok","Sadakat puanı","","Kabul edildi","Tamamlandı","","","","İndirimi kaldır"],"ar":["خصم","رمز الخصم","تطبيق","رمز غير صالح أو لا يوجد خصم","نقاط الولاء","","تم القبول","مكتمل","","","","إزالة الخصم"]};
   const x=i=>(extra[lang()]||extra.fa)[i];
   const bundleText=()=>({fa:"پیشنهاد ترکیبی",en:"Bundle offer",tr:"Kombinasyon teklifi",ar:"عرض المجموعة"}[lang()]||"Bundle offer");
@@ -423,7 +472,7 @@
         <section class="hp-suggestions" id="hp-suggestions" hidden></section>
         <div class="commerce-options" id="commerce-options">
           <label class="commerce-note"><span>${safe(t("note"))}</span><textarea id="commerce-notes" maxlength="1000" rows="2" placeholder="${safe(t("noteHint"))}">${safe(orderNotes)}</textarea></label>
-          <div id="hp-offer" hidden><label for="hp-code">${safe(x(1))}</label><div class="hp-code-row"><input id="hp-code" maxlength="24" value="${safe(couponCode)}" dir="ltr" autocomplete="off"><button type="button" id="hp-apply">${safe(x(2))}</button></div><p id="hp-bundle" class="hp-context" hidden></p><p id="hp-coupon-status" role="status"></p></div>
+          <div id="hp-offer" hidden><label for="hp-code">${safe(x(1))}</label><div class="hp-code-row"><input id="hp-code" maxlength="24" value="${safe(couponCode)}" dir="ltr" autocomplete="off"><button type="button" id="hp-apply">${safe(x(2))}</button></div><p id="hp-bundle" class="hp-context" hidden></p><p id="hp-coupon-status" role="status"></p><button id="hp-clear-quote" type="button" class="secondary-button" hidden>${safe(x(11))}</button></div>
           <p id="hp-points" class="hp-context" hidden></p>
           <fieldset class="commerce-pay-method"><legend>${safe(panelText().methods)}</legend>
             <label><input type="radio" name="commerce-payment" value="later" checked> <span>${safe(t("later"))}</span></label>
@@ -446,9 +495,11 @@
     document.querySelector(".commerce-pay-method").addEventListener("change",renderPaymentMethods);
     document.querySelector("#hp-continue").addEventListener("click",()=>{closeDrawer();navigateCustomerView("menu");});
     document.querySelector("#hp-code").addEventListener("input",event=>{couponCode=event.target.value;});
+    document.querySelector("#hp-clear-quote").addEventListener("click",clearLiveDiscount);
     document.querySelector("#hp-apply").addEventListener("click",()=>{
       if(submitting)return;
       const cfg=config(),code=couponCode.trim().toUpperCase();
+      if(supportsLiveDiscount()){void applyLiveDiscount(code);return;}
       if(appliedCoupon){appliedCoupon="";couponCode="";document.querySelector("#hp-code").value="";render();return;}
       if(!cfg?.coupon||code!==cfg.coupon||!eligible(cfg)||!window.RomanoDemoMembers.discountFor(total(),cfg.percent,restaurantConfig.currency)){document.querySelector("#hp-coupon-status").textContent=x(3);return;}
       appliedCoupon=code;render();
@@ -595,21 +646,31 @@
     bar.querySelector(".commerce-cart-count").textContent = String(amount);
     bar.querySelector(".commerce-cart-label").textContent = activeOrder && amount === 0 ? t("view") : t("cart");
     bar.querySelector(".commerce-cart-total").textContent = amount ? money(total()) : `#${activeOrder?.orderNumber || ""}`;
-    const cfg=config(), savings=discount();
+    const cfg=config(), savings=discount(), connectedDiscount=supportsLiveDiscount();
     if(!savings)appliedCoupon="";
-    document.querySelector("#commerce-total").textContent = money(total()-savings);
-    document.querySelector("#hp-offer").hidden=!cfg?.coupon;
-    document.querySelector("#hp-code").disabled=submitting||Boolean(appliedCoupon);
-    document.querySelector("#hp-apply").disabled=submitting;
-    document.querySelector("#hp-apply").textContent=x(appliedCoupon?11:2);
-    document.querySelector("#hp-coupon-status").textContent=savings?cfg.percent+"% · "+appliedCoupon:"";
+    if(liveQuote&&(!connectedDiscount||liveQuote.context!==quoteContext())){
+      liveQuote=null;quoteNeedsReview=connectedDiscount;quoteNotice=connectedDiscount?"review":"";
+    }
+    const currentQuote=connectedDiscount?liveQuote:null;
+    document.querySelector("#commerce-total").textContent=currentQuote?quoteMoney(currentQuote.totalMinor,currentQuote):money(total()-savings);
+    document.querySelector("#hp-offer").hidden=!cfg?.coupon&&!connectedDiscount;
+    document.querySelector("#hp-code").disabled=submitting||quotePending||Boolean(appliedCoupon||currentQuote);
+    document.querySelector("#hp-apply").disabled=submitting||quotePending||(connectedDiscount&&!amount);
+    document.querySelector("#hp-apply").textContent=x(appliedCoupon||currentQuote?11:2);
+    const clear=document.querySelector("#hp-clear-quote");
+    clear.hidden=!connectedDiscount||!quoteNeedsReview||Boolean(currentQuote);
+    clear.disabled=quotePending||submitting;
+    clear.textContent=x(11);
+    document.querySelector("#hp-coupon-status").textContent=connectedDiscount?
+      (quotePending?quoteText("wait"):currentQuote?currentQuote.discountCode:quoteNotice==="invalid"?x(3):quoteText(quoteNotice)||""):
+      (savings?cfg.percent+"% · "+appliedCoupon:"");
     const bundle=document.querySelector("#hp-bundle"),bundleItems=(cfg?.bundle||[]).map(id=>product(id));
     bundle.hidden=!bundleItems.length||bundleItems.some(item=>!item);
     bundle.textContent=bundle.hidden?"":bundleText()+": "+bundleItems.map(item=>localized(item).name).join(" + ");
-    document.querySelector("#hp-subtotal").hidden=!savings;
-    document.querySelector("#hp-subtotal-value").textContent=savings?money(total()):"";
-    document.querySelector("#hp-discount").hidden=!savings;
-    document.querySelector("#hp-discount-value").textContent=savings?money(savings):"";
+    document.querySelector("#hp-subtotal").hidden=!savings&&!currentQuote;
+    document.querySelector("#hp-subtotal-value").textContent=currentQuote?quoteMoney(currentQuote.subtotalMinor,currentQuote):savings?money(total()):"";
+    document.querySelector("#hp-discount").hidden=!savings&&!currentQuote;
+    document.querySelector("#hp-discount-value").textContent=currentQuote?quoteMoney(currentQuote.discountMinor,currentQuote):savings?money(savings):"";
     const points=document.querySelector("#hp-points");
     points.hidden=!cfg?.points;points.textContent=cfg?.points?x(4)+": +"+new Intl.NumberFormat(lang()).format(cfg.points):"";
     const member=window.RomanoCustomerEntry?.current()||window.RomanoPhoneAuth?.customer();
@@ -656,7 +717,7 @@
       ((next && !next.disabled ? next : null) || zeroRemove || (!document.querySelector("#hp-undo").hidden&&document.querySelector("#hp-undo-button")) || host.querySelector('button:not([disabled])') || document.querySelector('#hp-continue'))?.focus({preventScroll:true});
     }
     const submit = document.querySelector("#commerce-submit");
-    submit.disabled = amount === 0 || submitting;
+    submit.disabled = amount === 0 || submitting || (connectedDiscount&&(quotePending||quoteNeedsReview));
     submit.textContent = submitting ? t("sending") : t("checkout");
     renderStatus();
     renderSession();
@@ -793,7 +854,8 @@
       if (!response.ok || !body?.data) throw new Error("QR_SESSION_FAILED");
       const {connectBinding,...tableData}=body.data;
       await liveAssets;
-      window.RomanoConnectLive?.setBinding(connectBinding);
+      if(tableData.connectMode==='vps') window.RomanoConnectLive?.setVpsBinding(tableData.sessionId);
+      else window.RomanoConnectLive?.setBinding(connectBinding);
       tableSession = tableData;
       save(`online_menu_table_vq3:${tenant()}`, tableSession);
       document.dispatchEvent(new CustomEvent("romano:connect-session-changed"));
@@ -860,6 +922,9 @@
       return;
     }
     if (!tableSession) { showMessage(t("scan")); return; }
+    if(supportsLiveDiscount()&&(quotePending||quoteNeedsReview||liveQuote&&liveQuote.context!==quoteContext())){
+      render();showMessage(quoteText("review"));return;
+    }
     const online=document.querySelector('[name="commerce-payment"][value="online"]')?.checked;
     const provider=document.querySelector('[name="commerce-gateway"]:checked')?.value||"zarinpal";
     if(online&&(!tableSession.paymentOnlineEnabled||provider!=="zarinpal")){showMessage(t("paymentError"));return;}
@@ -870,7 +935,8 @@
       const draft = {
         language: lang(),
         notes: document.querySelector("#commerce-notes")?.value.trim() || null,
-        items: visibleCartEntries().sort(([left], [right]) => left.localeCompare(right)).map(([productId, quantity]) => ({ productId, quantity, modifiers: [] })),
+        items:orderItems(),
+        ...(supportsLiveDiscount()&&liveQuote?{discountCode:liveQuote.discountCode,expectedQuote:liveQuote.quoteId}:{}),
       };
       const fingerprint = JSON.stringify({ sessionId:tableSession.sessionId, ...draft });
       const payload = { ...draft, idempotencyKey:persistentIdempotency(orderRequestKey(), "order", fingerprint) };
@@ -884,13 +950,16 @@
       save(orderKey(), activeOrder);
       remove(orderRequestKey());
       cart = normalizeCart({}); save(cartKey(), cart);lastRemoved=null;zeroItems.clear();orderNotes="";document.querySelector("#commerce-notes").value="";
-      render(); startPolling();
+      if(supportsLiveDiscount())clearLiveDiscount();else render();
+      startPolling();
       if (payment === "online") await startPayment(activeOrder.id);
     } catch (error) {
       if (String(error?.message).includes("TABLE_SESSION")) {
         tableSession = null; save(`online_menu_table_vq3:${tenant()}`, null);
       }
-      showMessage(t("submitError"));
+      if(liveQuote&&["DISCOUNT_UNAVAILABLE","PRICE_CHANGED"].includes(error?.message)){
+        liveQuote=null;quoteNeedsReview=true;quoteNotice="review";showMessage(quoteText("review"));
+      }else showMessage(t("submitError"));
     } finally { submitting = false; render(); }
   }
 

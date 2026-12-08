@@ -90,3 +90,15 @@ jobs:
           export DATABASE_URL="postgres://postgres:qa-password@127.0.0.1:5432/vps_qr_qa"
           npm run migrate
           node --test qa/vps-qr-http.test.mjs
+          node --test qa/vps-discounts-http.test.mjs
+      - name: Verify connected club, receipts and live table conversations
+        working-directory: backend
+        env:
+          VPS_CLUB_TEST_DATABASE: isolated-ci
+          VPS_CONNECT_TEST_DATABASE: isolated-ci
+        run: |
+          node --input-type=module -e 'import pg from "pg"; const client=new pg.Client({connectionString:process.env.DATABASE_URL}); await client.connect(); try { await client.query("CREATE DATABASE vps_club_qa"); await client.query("CREATE DATABASE vps_connect_qa"); } finally { await client.end(); }'
+          DATABASE_URL=postgres://postgres:qa-password@127.0.0.1:5432/vps_club_qa npm run migrate
+          DATABASE_URL=postgres://postgres:qa-password@127.0.0.1:5432/vps_club_qa node --test qa/vps-club-receipts-http.test.mjs
+          DATABASE_URL=postgres://postgres:qa-password@127.0.0.1:5432/vps_connect_qa npm run migrate
+          DATABASE_URL=postgres://postgres:qa-password@127.0.0.1:5432/vps_connect_qa node --test qa/vps-connect-http.test.mjs

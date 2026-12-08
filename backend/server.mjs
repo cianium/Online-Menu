@@ -26,6 +26,9 @@ import { managedSms } from './lib/sms-settings.mjs';
 import { adminTotpKey } from './lib/admin-totp.mjs';
 import { registerAdminAuth } from './lib/admin-auth.mjs';
 import { registerVpsQr } from './lib/vps-qr.mjs';
+import { registerVpsClubReceipts } from './lib/vps-club-receipts.mjs';
+import { registerVpsConnect } from './lib/vps-connect.mjs';
+import { registerVpsDiscounts } from './lib/vps-discounts.mjs';
 const adminKey=adminTotpKey(process.env);
 const phoneAuth = phoneAuthConfig(process.env);
 
@@ -598,7 +601,13 @@ async function routes(api) {
     api[method](`/admin${suffix}`, options, wrapped);
   }
 
-  if (api.prefix === "/api/v1") registerVpsQr(api,{adminRoute,db,transaction:inTransaction,ok,cookieBase,audit,publicOrigin:process.env.ROMANO_VPS_PUBLIC_ORIGIN});
+  if (api.prefix === "/api/v1") {
+    const localRoutes={adminRoute,db,transaction:inTransaction,ok,cookieBase,audit,getSession,publicOrigin:process.env.ROMANO_VPS_PUBLIC_ORIGIN};
+    registerVpsQr(api,localRoutes);
+    registerVpsConnect(api,localRoutes);
+    registerVpsDiscounts(localRoutes);
+    registerVpsClubReceipts(api,localRoutes);
+  }
 
   api.get('/health', async (request, reply) => {
     try {

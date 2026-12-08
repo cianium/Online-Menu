@@ -114,6 +114,7 @@
     }
   }
 
+  let receiptStates=null;
   function render() {
     const board = document.querySelector("#orders-board");
     if (!board) return;
@@ -141,25 +142,36 @@
     if (!rows.length) { board.innerHTML = `<div class="orders-empty">${safe(t("سفارشی در این وضعیت وجود ندارد."))}</div>`; return; }
     board.innerHTML = rows.map((order) => {
       const action = next[order.status];
+      const collected=receiptStates?.get(order.id);
+      const canAddReceipt=receiptStates!==null&&order.paymentStatus!=='paid'&&['served','delivered','completed'].includes(order.status);
+      const receiptOperation=collected==='received'?'refunded':(!collected&&canAddReceipt?'received':null);
+      const receiptLabel=collected==='received'?'وجه حضوری دریافت شد':collected==='refunded'?'وجه مسترد شد':order.paymentStatus==='paid'?'پرداخت آنلاین ✓':'پرداخت‌نشده';
       const items = (order.items || []).map((item) => `<div class="order-ticket-item"><span><b>${number(item.quantity)}×</b> ${safe(item.name)}</span><span>${safe(money(item.lineTotalMinor, order))}</span></div>`).join("");
       return `<article class="order-ticket" data-status="${safe(order.status)}">
         <header class="order-ticket-head"><div><small>${safe(order.tableName || "")}</small><h2>#${safe(order.orderNumber)}</h2></div><span class="order-status">${safe(t(labels[order.status] || order.status))}</span></header>
         <div class="order-ticket-items">${items}</div>
         ${order.notes ? `<p class="order-ticket-note">${safe(order.notes)}</p>` : ""}
-        <span class="order-ticket-meta">${safe(time(order.submittedAt))} · ${t(order.paymentStatus === "paid" ? "پرداخت آنلاین ✓" : "پرداخت‌نشده")}</span>
+        <span class="order-ticket-meta">${safe(time(order.submittedAt))} · ${safe(t(receiptLabel))}</span>
+        ${receiptOperation ? `<button class="secondary-button" type="button" data-receipt-operation="${safe(receiptOperation)}" data-receipt-order="${safe(order.id)}">${safe(t(receiptOperation==='received'?'ثبت دریافت حضوری':'ثبت استرداد کامل'))}</button>` : ""}
         <footer class="order-ticket-footer"><strong>${safe(money(order.totalMinor, order))}</strong>${action ? `<button class="order-next" type="button" data-order-id="${safe(order.id)}" data-version="${safe(order.version)}" data-next="${safe(action[0])}">${safe(t(action[1]))}</button>` : ""}</footer>
       </article>`;
     }).join("");
     board.querySelectorAll(".order-next").forEach((button) => button.addEventListener("click", () => transition(button)));
+    board.querySelectorAll("[data-receipt-operation]").forEach(button=>button.addEventListener("click",()=>{
+      const order=orders.find(item=>item.id===button.dataset.receiptOrder);
+      if(order)window.RomanoVpsReceipts?.openReceipt(order,button.dataset.receiptOperation,refresh,button);
+    }));
   }
 
   async function refresh() {
     const version=++refreshVersion;
     if (!window.RomanoAPI?.enabled) {
-      orderDataAvailable=false;orders=[];orderBaselineReady=false;render();return;
+      orderDataAvailable=false;orders=[];orderBaselineReady=false;receiptStates=null;render();return;
     }
     try {
-      const data = await window.RomanoAPI.orders();
+      const [data,financial] = await Promise.all([
+        window.RomanoAPI.orders(),window.RomanoAPI.receiptStates?.().catch(()=>null)
+      ]);
       if(version!==refreshVersion)return;
       if(!window.RomanoAPI?.enabled)throw Error('Order session unavailable');
       const incoming=data?.orders;
@@ -167,12 +179,16 @@
       const previous=new Set(orders.map(item=>item.id));
       if(orderBaselineReady && incoming.some(item=>item.status==="submitted" && !previous.has(item.id)))alertNewOrder();
       orders=incoming;
+      receiptStates=Array.isArray(financial?.receipts)?new Map():null;
+      for(const row of financial?.receipts||[]){
+        if(row.operation==='refunded'||!receiptStates.has(row.orderId))receiptStates.set(row.orderId,row.operation);
+      }
       orderBaselineReady=true;
       orderDataAvailable=true;
       render();
     } catch (error) {
       if(version!==refreshVersion)return;
-      orderDataAvailable=false;orders=[];orderBaselineReady=false;render();
+      orderDataAvailable=false;orders=[];orderBaselineReady=false;receiptStates=null;render();
     }
   }
 
