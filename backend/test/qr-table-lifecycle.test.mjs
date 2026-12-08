@@ -13,7 +13,8 @@ test("QR admin print renders entirely in the browser without external QR APIs",(
   const lib=read("admin/vendor/qrcode.min.js");
   const css=read("admin/orders.css");
   assert.match(html,/vendor\/qrcode\.min\.js/);
-  assert.ok(html.indexOf("vendor/qrcode.min.js")<html.indexOf('src="orders.js"'));
+  const ordersScriptAt = html.search(/src="orders\.js(?:\?[^"]*)?"/);
+  assert.ok(ordersScriptAt >= 0 && html.indexOf("vendor/qrcode.min.js") < ordersScriptAt);
   assert.match(lib,/QRCode/);
   assert.match(read("admin/vendor/QRCODE_LICENSE.txt"),/MIT License/);
   assert.match(js,/new window\.QRCode\(qr,/);

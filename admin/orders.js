@@ -15,6 +15,8 @@
   let qrRequest = 0;
   let canManageTables = false;
   let branchLoadingError = false;
+  const localGatewayNotice = {fa:"در این نصب، پرداخت در رستوران انجام می‌شود.",en:"This installation supports payment at the restaurant.",tr:"Bu kurulumda ödeme restoranda yapılır.",ar:"يتم الدفع في المطعم في هذا التثبيت."};
+  const localQrNotice = {fa:"برای ساخت QR، نشانی HTTPS رستوران باید روی سرور تنظیم شود.",en:"Set the restaurant’s public HTTPS origin on the server to print QR links.",tr:"QR bağlantılarını yazdırmak için sunucuda restoranın HTTPS adresini ayarlayın.",ar:"اضبط عنوان HTTPS العام للمطعم على الخادم لطباعة روابط QR."};
 
   function updateSoundButton() {
     const button=document.querySelector("#orders-sound");
@@ -225,11 +227,15 @@
     const id = document.querySelector("#gateway-branch")?.value;
     const branch = branches.find((item) => item.id === id);
     const form=document.querySelector("#gateway-settings-form");
-    const enabled=Boolean(branch&&canManageTables&&window.RomanoAPI?.enabled);
+    const unsupported=branch?.onlinePaymentSupported===false;
+    const enabled=Boolean(branch&&canManageTables&&window.RomanoAPI?.enabled&&!unsupported);
     if(form)for(const input of form.querySelectorAll("input,select,button"))input.disabled=!enabled;
     if(form)form.hidden=typeof adminDemoMode!=="undefined"&&adminDemoMode&&!window.RomanoAPI?.enabled;
+    const message=document.querySelector("#gateway-message");
+    if(message&&unsupported)message.textContent=localGatewayNotice[locale()]||localGatewayNotice.fa;
+    else if(message&&Object.values(localGatewayNotice).includes(message.textContent))message.textContent="";
     if(!enabled){
-      if(form){document.querySelector("#gateway-branch").replaceChildren();document.querySelector("#gateway-merchant-id").value="";document.querySelector("#gateway-active").checked=false;}
+      if(form){if(!unsupported)document.querySelector("#gateway-branch").replaceChildren();document.querySelector("#gateway-merchant-id").value="";document.querySelector("#gateway-active").checked=false;}
       return;
     }
     document.querySelector("#gateway-merchant-id").value = "";
@@ -243,7 +249,7 @@
     const message = document.querySelector("#gateway-message");
     const branchId = document.querySelector("#gateway-branch").value;
     const merchantId = document.querySelector("#gateway-merchant-id").value.trim();
-    if (!canManageTables || !window.RomanoAPI?.enabled || !branches.some(item=>item.id===branchId)) return;
+    if (!canManageTables || !window.RomanoAPI?.enabled || !branches.some(item=>item.id===branchId&&item.onlinePaymentSupported!==false)) return;
     if (document.querySelector("#gateway-provider").value!=="zarinpal") return;
     if (!merchantId) { message.textContent = t("برای تغییر تنظیمات، Merchant ID کامل را وارد کنید."); return; }
     try {
@@ -273,8 +279,11 @@
     select.disabled=!branch;
     const checkbox=document.querySelector("#ops-qr-enabled");
     checkbox.checked=branch?.qr_ordering_enabled===true;
-    checkbox.disabled=!branch||!canManageTables;
-    document.querySelector("#ops-save-branch").disabled=!branch||!canManageTables;
+    const qrMessage=document.querySelector("#ops-message");
+    if(qrMessage&&branch?.qrConfigured===false)qrMessage.textContent=localQrNotice[locale()]||localQrNotice.fa;
+    else if(qrMessage&&Object.values(localQrNotice).includes(qrMessage.textContent))qrMessage.textContent="";
+    checkbox.disabled=!branch||!canManageTables || (branch.qrConfigured===false&&!branch.qr_ordering_enabled);
+    document.querySelector("#ops-save-branch").disabled=checkbox.disabled;
     for(const input of document.querySelectorAll("#create-table-form input,#create-table-form button"))input.disabled=!branch||!canManageTables;
     document.querySelector("#create-table-form").hidden=!branch||!canManageTables;
     document.querySelector("#ops-ordering-form").hidden=!branch||!canManageTables;
@@ -335,13 +344,14 @@
       if(version!==tableVersion || select.value!==selected) return;
       const tables=Array.isArray(result?.tables)?result.tables:[];
       if(!tables.length){host.textContent=t("میزی ثبت نشده است.");return;}
+      const canPrint=branches.find(item=>item.id===selected)?.qrConfigured!==false;
       host.innerHTML=tables.map((table)=>`
         <div class="ops-table">
           <div class="ops-table-info"><strong>${safe(table.display_name)}</strong>
             <small> · ${safe(table.code)} · ${safe(t(table.active?"میز فعال":"میز غیرفعال"))}</small>
           </div>
           ${canManageTables?`<div class="ops-table-actions">
-            <button type="button" data-table-qr="${safe(table.id)}" ${table.active?"":"disabled"}>${safe(t("دریافت لینک QR"))}</button>
+            <button type="button" data-table-qr="${safe(table.id)}" ${table.active&&canPrint?"":"disabled"}>${safe(t("دریافت لینک QR"))}</button>
             <button type="button" data-table-status="${safe(table.id)}" data-active="${table.active?"true":"false"}">${safe(t(table.active?"غیرفعال‌کردن میز":"فعال‌کردن میز"))}</button>
             <button type="button" data-table-rotate="${safe(table.id)}">${safe(t("باطل‌کردن QR قبلی"))}</button>
           </div>`:""}
@@ -359,7 +369,7 @@
         const row=button.closest(".ops-table");
         row.removeAttribute("aria-busy");
         row.querySelectorAll(".ops-table-actions button").forEach(control=>{
-          control.disabled=Boolean(control.dataset.tableQr&&!byId.get(id)?.active);
+          control.disabled=Boolean(control.dataset.tableQr&&(!canPrint||!byId.get(id)?.active));
         });
       }
       host.querySelectorAll("[data-table-qr]").forEach(button=>button.addEventListener("click",async()=>{
@@ -458,7 +468,11 @@
     document.querySelector("#gateway-branch")?.addEventListener("change", syncGateway);
     document.querySelector("#gateway-settings-form")?.addEventListener("submit", saveGateway);
     document.querySelector("#save-demo-gateways")?.addEventListener("click",saveDemoGateways);
-    window.setTimeout(() => { refresh(); loadBranches(); }, 900);
+    window.setTimeout(() => {
+      // The settings page may already have loaded tables (or be rendering a QR).
+      if (!refreshVersion) refresh();
+      if (!branchVersion) loadBranches();
+    }, 900);
     timer = window.setInterval(() => { if (window.RomanoAPI.enabled && document.querySelector("#page-orders.is-active, #page-dashboard.is-active")) refresh(); }, 10_000);
     window.addEventListener("beforeunload", () => window.clearInterval(timer));
   }

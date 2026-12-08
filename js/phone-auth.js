@@ -17,6 +17,16 @@
  };
  const authKeys=['customerEntry','adminEntry','mobileIntro','secureEntry','passwordEntry','customerLogin'];
  for(const [locale,copy] of Object.entries(authCopy))authKeys.forEach((key,index)=>words[locale][key]=copy[index]);
+ const expiryWords={
+  fa:['مهلت این کد تمام شد. برای ادامه، کد جدید بگیرید.','مهلت راه‌اندازی تمام شد. به ثبت‌نام برگردید و دوباره مراحل راه‌اندازی را انجام دهید.'],
+  en:['This code has expired. Request a new code to continue.','The setup has expired. Go back to registration and start setup again.'],
+  tr:['Bu kodun süresi doldu. Devam etmek için yeni bir kod isteyin.','Kurulumun süresi doldu. Kayda dönün ve kurulumu yeniden başlatın.'],
+  ar:['انتهت صلاحية هذا الرمز. اطلب رمزًا جديدًا للمتابعة.','انتهت مهلة الإعداد. ارجع إلى التسجيل وابدأ الإعداد من جديد.']
+ };
+ for(const [locale,copy] of Object.entries(expiryWords)){
+  [words[locale].codeExpired,words[locale].ownerSetupExpired]=copy;
+ }
+ const deadline=(seconds,fallback)=>Date.now()+((Number.isFinite(seconds)&&seconds>0)?Math.min(seconds,fallback):fallback)*1000;
  const t=k=>(words[window.ROMANO_I18N?.language]||words.fa)[k];
  const digits=value=>value.replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));
  const normalizePhone=raw=>{let value=digits(raw.trim()).replace(/[\s()-]/g,'');if(value.startsWith('00'))value='+'+value.slice(2);if(/^09\d{9}$/.test(value))value='+98'+value.slice(1);return /^\+[1-9]\d{7,14}$/.test(value)?value:null;};
@@ -69,7 +79,7 @@
   title.id='admin-auth-title';intro.id='admin-auth-intro';error.id='admin-auth-error';error.setAttribute('role','alert');
   const customer=button('ownerCustomer','customer-entry-guest',()=>{if(!busy)switchEntry(false);});
   panel.append(top,title,intro,form,error,customer);view.append(panel);document.body.append(view);
-  let stage='login',busy=false,enrollment=null;
+  let stage='login',busy=false,enrollment=null,setupExpiresAt=0,setupTimer;
   function setText(node,key){node.dataset.phoneAuthText=key;node.textContent=t(key);}
   function showError(key){if(key)setText(error,key);else{delete error.dataset.phoneAuthText;error.textContent='';}}
   function field(key,options){
@@ -82,7 +92,7 @@
   }
   function changeStage(next){if(busy)return;enrollment=null;stage=next;render();}
   function render(){
-    form.replaceChildren();showError(null);view.dataset.stage=stage;
+    clearTimeout(setupTimer);form.replaceChildren();showError(null);view.dataset.stage=stage;
     setText(title,stage==='setup'?'ownerSetup':stage==='register'?'ownerRegister':'ownerLogin');
     setText(intro,stage==='setup'?'ownerSetupIntro':stage==='register'?'ownerRegisterIntro':'ownerLoginIntro');
     let username,contact,license,password,confirmation,code;
@@ -107,9 +117,14 @@
     if(stage!=='register')code=field('ownerCode',{name:'code',type:'text',inputMode:'numeric',autocomplete:'one-time-code',maxLength:6,minLength:6,pattern:'[0-9]{6}'});
     const submit=label('button',stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit','customer-entry-submit');submit.type='submit';form.append(submit);
     const back=button(stage==='login'?'ownerRegister':stage==='setup'?'ownerBackRegister':'ownerBackLogin','customer-entry-guest ramen-auth-secondary',()=>changeStage(stage==='login'||stage==='setup'?'register':'login'));form.append(back);
+    const expireSetup=()=>{
+      if(stage!=='setup'||!view.open||Date.now()<setupExpiresAt)return false;
+      setText(intro,'ownerSetupExpired');submit.disabled=true;code.disabled=true;return true;
+    };
+    if(stage==='setup')setupTimer=setTimeout(expireSetup,Math.max(0,setupExpiresAt-Date.now()));
     (username||code)?.focus({preventScroll:true});
     form.onsubmit=async event=>{
-      event.preventDefault();if(busy)return;showError(null);
+      event.preventDefault();if(busy||expireSetup())return;showError(null);
       if(stage==='register'&&password.value!==confirmation.value){showError('ownerMismatch');confirmation.focus();return;}
       if(username&&!/^[a-z0-9][a-z0-9_.-]{2,31}$/i.test(username.value.trim())){showError('ownerUsernameHint');username.focus();return;}
       const payload=stage==='register'?{username:username.value.trim(),contact:contact.value.trim(),license:license.value.trim(),password:password.value,passwordConfirm:confirmation.value}:stage==='setup'?{enrollment:enrollment.enrollment,code:code.value}:{username:username.value.trim(),password:password.value,code:code.value};
@@ -119,16 +134,16 @@
         const result=await request('/auth/admin/'+(stage==='register'?'enroll':stage==='setup'?'confirm':'login'),payload);
         if(stage==='register'){
           if(!/^[A-Z2-7]{32}$/.test(result?.secret)||!/^[A-Za-z0-9_-]{43}$/.test(result?.enrollment)||typeof result?.uri!=='string'||!result.uri.startsWith('otpauth://totp/'))throw Error('INVALID_RESPONSE');
-          enrollment=result;stage='setup';busy=false;render();return;
+          enrollment=result;setupExpiresAt=deadline(result.expiresIn,600);stage='setup';busy=false;render();return;
         }
         if(result?.role!=='admin'||!result?.user||!result?.csrfToken)throw Error('INVALID_RESPONSE');
         enrollment=null;csrf=result.csrfToken;session={user:result.user,role:'admin'};location.assign(adminDestination().href);
       }catch(e){showError(e.status===429?'limit':e.status===409?'ownerConflict':stage==='register'&&e.status===401?'ownerLicenseInvalid':stage==='register'&&e.status===400?'ownerDetailsInvalid':e.status===401||e.status===400?'ownerLoginInvalid':'error');}
-      finally{busy=false;form.removeAttribute('aria-busy');form.querySelectorAll('input,button').forEach(n=>n.disabled=false);customer.disabled=false;select.disabled=false;if(submit.isConnected)setText(submit,stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit');}
+      finally{busy=false;form.removeAttribute('aria-busy');form.querySelectorAll('input,button').forEach(n=>n.disabled=false);customer.disabled=false;select.disabled=false;if(submit.isConnected){expireSetup();setText(submit,stage==='register'?'ownerCreate':stage==='setup'?'ownerVerify':'ownerSubmit');}}
     };
   }
   view.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-  view.addEventListener('close',()=>{enrollment=null;form.replaceChildren();window.RamenOverlayHistory.leave('phone-entry');view.remove();dialog=null;removeLogin();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});});
+  view.addEventListener('close',()=>{clearTimeout(setupTimer);enrollment=null;form.replaceChildren();window.RamenOverlayHistory.leave('phone-entry');view.remove();dialog=null;removeLogin();if(origin?.isConnected&&!origin.closest('[inert]'))origin.focus({preventScroll:true});});
   view.showModal();window.RamenOverlayHistory.enter('phone-entry',()=>{if(!busy)view.close();},{onBack:()=>busy});render();return true;
  }
  function open({admin=false}={}){
@@ -146,7 +161,7 @@
   const intro=label('p','intro','customer-entry-intro'),form=el('form'),error=el('p','customer-entry-error'),phoneContext=el('p','customer-entry-phone');error.id='phone-auth-error';error.setAttribute('role','alert');intro.id='phone-auth-intro';phoneContext.dir='ltr';phoneContext.hidden=true;form.noValidate=true;
   const guest=button('guest','customer-entry-guest',()=>dialog?.close());
   panel.append(top,title,intro,phoneContext,form,label('p','secureEntry','ramen-auth-footer'),guest);dialog.append(panel);
-  let stage='phone',phone='',registration=null,challenge=null,canResendAt=0,pending=false,staffEnrollment=false;
+  let stage='phone',phone='',registration=null,challenge=null,canResendAt=0,codeExpiresAt=0,pending=false,staffEnrollment=false;
   const showError=key=>{if(key){error.dataset.phoneAuthText=key;error.textContent=t(key);}else{delete error.dataset.phoneAuthText;error.textContent='';}};
   const field=(key,options)=>{const wrapper=el('label'),control=el('div','ramen-auth-control'),input=el('input');Object.assign(input,options);if(['phone','name','code'].includes(key)){input.dataset.phonePlaceholder=key+'Hint';input.placeholder=t(input.dataset.phonePlaceholder);}input.setAttribute('aria-describedby','phone-auth-intro phone-auth-error');input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');showError(null);});control.append(input);wrapper.append(label('span',key),control);form.append(wrapper);return input;};
   function render(){
@@ -176,26 +191,33 @@
     if(admin)form.append(button('customerLogin','customer-entry-guest',()=>{if(!pending)switchEntry(false);}));
    }
    if(stage!=='phone')form.append(button(stage==='staff'||stage==='name'?'backLogin':'edit','customer-entry-guest',()=>{if(!pending){stage='phone';staffEnrollment=false;challenge=null;registration=null;render();}}));
+   const codeExpired=()=>stage==='code'&&Date.now()>=codeExpiresAt;
+   function refreshExpiry(){
+    if(!codeExpired())return false;
+    if(intro.dataset.phoneAuthText!=='codeExpired'){intro.dataset.phoneAuthText='codeExpired';intro.textContent=t('codeExpired');}
+    submit.disabled=true;primary.disabled=true;return true;
+   }
    if(stage==='code'){
     resend=button('resend','customer-entry-guest',()=>{if(!pending&&Date.now()>=canResendAt)run(async()=>{await start();render();});});form.append(resend);
     const countdown=el('span','customer-entry-countdown');countdown.dir='ltr';countdown.setAttribute('aria-hidden','true');resend.after(countdown);
-    const tick=()=>{if(!dialog?.open||stage!=='code')return;const seconds=Math.max(0,Math.ceil((canResendAt-Date.now())/1000));resend.disabled=pending||seconds>0;countdown.textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';if(seconds)timer=setTimeout(tick,1000);};tick();
+    const tick=()=>{if(!dialog?.open||stage!=='code')return;const seconds=Math.max(0,Math.ceil((canResendAt-Date.now())/1000));resend.disabled=pending||seconds>0;countdown.textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';if(!refreshExpiry()||seconds)timer=setTimeout(tick,1000);};tick();
    }
    const ready=()=>stage==='phone'?!!normalizePhone(primary.value):stage==='name'?validName(primary.value.trim().normalize('NFC')):stage==='code'?/^\d{6}$/.test(digits(primary.value)):!!normalizePhone(primary.value)&&validName(name.value.trim().normalize('NFC'))&&/^[A-Za-z0-9_-]{43}$/.test(key.value.trim());
-   const updateSubmit=()=>{submit.disabled=pending||!ready();};
+   const updateSubmit=()=>{submit.disabled=pending||!ready()||refreshExpiry();};
    form.oninput=()=>{if(stage==='code')primary.value=digits(primary.value).replace(/\D/g,'').slice(0,6);updateSubmit();};
    if(!admin&&!available){const notice=el('p','ramen-auth-unavailable');notice.dataset.smsUnavailable='';notice.textContent=unavailableCopy[window.ROMANO_I18N.language]||unavailableCopy.fa;notice.setAttribute('role','status');form.append(notice);}
    form.append(error);updateSubmit();primary.focus({preventScroll:true});
-   async function start(){const data=await request(staffEnrollment?'/auth/phone/enroll-admin':'/auth/phone/start',{phone,...(registration||{})});if(!data?.challenge)throw Error('INVALID_RESPONSE');challenge=data.challenge;canResendAt=Date.now()+Math.max(60,Number(data.resendAfter)||60)*1000;stage='code';}
+   async function start(){const data=await request(staffEnrollment?'/auth/phone/enroll-admin':'/auth/phone/start',{phone,...(registration||{})});if(!data?.challenge)throw Error('INVALID_RESPONSE');challenge=data.challenge;codeExpiresAt=deadline(data.expiresIn,300);canResendAt=Date.now()+Math.max(60,Number(data.resendAfter)||60)*1000;stage='code';}
    async function run(action){
     if(pending)return;const turn=++generation;pending=true;showError(null);const controls=[...form.querySelectorAll('input,button')];controls.forEach(n=>n.disabled=true);guest.disabled=true;select.disabled=true;submit.textContent=t('busy');form.setAttribute('aria-busy','true');
     try{await action();}catch(e){if(dialog?.open&&turn===generation)showError(errorKey(e));}
-    finally{if(turn===generation){pending=false;controls.forEach(n=>n.disabled=false);guest.disabled=false;select.disabled=false;submit.textContent=t(submit.dataset.phoneAuthText);form.removeAttribute('aria-busy');if(resend)resend.disabled=Date.now()<canResendAt;form.oninput?.();}}
+    finally{if(turn===generation){pending=false;controls.forEach(n=>n.disabled=false);guest.disabled=false;select.disabled=false;submit.textContent=t(submit.dataset.phoneAuthText);form.removeAttribute('aria-busy');if(resend)resend.disabled=Date.now()<canResendAt;refreshExpiry();form.oninput?.();}}
    }
    form.onsubmit=event=>{event.preventDefault();run(async()=>{
     if(stage==='phone'){const normalized=normalizePhone(primary.value);if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}phone=normalized;if(admin){await start();render();return;}if(!available){try{available=(await request('/auth/phone/status'))?.enabled===true;}catch{available=false;}if(!available){showError('smsUnavailable');return;}form.querySelector('[data-sms-unavailable]')?.remove();}const result=await request('/auth/phone/lookup',{phone});registration=null;if(result?.needsName===true)stage='name';else if(result?.needsName===false)await start();else throw Error('INVALID_RESPONSE');render();return;}
     if(stage==='name'){const value=primary.value.trim().normalize('NFC');if(!validName(value)){showError('nameInvalid');primary.setAttribute('aria-invalid','true');return;}registration={name:value};await start();render();return;}
     if(stage==='staff'){const normalized=normalizePhone(primary.value),value=name.value.trim().normalize('NFC');if(!normalized){showError('phoneInvalid');primary.setAttribute('aria-invalid','true');return;}if(!validName(value)){showError('nameInvalid');name.setAttribute('aria-invalid','true');return;}if(!/^[A-Za-z0-9_-]{43}$/.test(key.value.trim())){showError('error');key.setAttribute('aria-invalid','true');return;}phone=normalized;registration={name:value,accessKey:key.value.trim()};await start();render();return;}
+    if(refreshExpiry())return;
     const code=digits(primary.value);if(!/^\d{6}$/.test(code)){showError('invalid');primary.setAttribute('aria-invalid','true');return;}const result=await request('/auth/phone/verify',{challenge,code,...(admin?{adminOnly:true}:{})});
     if(!result?.user||!['admin','customer'].includes(result.role))throw Error('INVALID_RESPONSE');
     csrf=result.csrfToken||null;session={user:result.user,role:result.role};challenge=null;registration=null;removeLogin();dialog.close();document.dispatchEvent(new CustomEvent('romano:customer-auth-changed'));

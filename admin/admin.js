@@ -414,6 +414,7 @@ async function commitLocalCatalog(entries) {
     // Preserve the original error and let the caller display the existing localized failure state.
     if (!result.ok) throw result.error;
 }
+let remoteCatalogRevision = null;
 async function loadState() {
     if (!window.RomanoAPI?.enabled) {
         try { localCatalogRevision = readCatalogRevision(); } catch { localCatalogRevision = null; }
@@ -428,6 +429,7 @@ async function loadState() {
         if (!remote?.restaurant || !Array.isArray(remote.categories) || !Array.isArray(remote.products)) {
             throw new Error("Invalid admin data response");
         }
+        remoteCatalogRevision = typeof remote.revision === "string" ? remote.revision : null;
         restaurant = remote.restaurant;
         categoriesState = remote.categories;
         productsState = remote.products;
@@ -526,8 +528,9 @@ async function saveStateBundle({ restaurant = state.restaurant, categories = sta
     } catch (error) {
         console.error("Admin save failed:", error);
         setSaveStatus("error");
-        const message = error?.code === "LOCAL_CATALOG_CONFLICT" ? "داده‌ها در تب دیگری تغییر کرده‌اند. پیش از بارگذاری مجدد، تغییرات فرم را یادداشت کنید." : error?.status === 403 ? "برای این تغییر به دسترسی مدیر نیاز دارید." : error?.status === 401 ? "نشست شما پایان یافته است. دوباره وارد شوید." : "ذخیره انجام نشد. اطلاعات فرم حفظ شده است؛ دوباره تلاش کنید.";
-        if (error?.code === "LOCAL_CATALOG_CONFLICT") document.querySelector(".admin-status-chip").title = window.ROMANO_ADMIN_I18N.translate(message);
+        const conflict = ["LOCAL_CATALOG_CONFLICT", "REMOTE_CATALOG_CONFLICT"].includes(error?.code);
+        const message = conflict ? "داده‌ها در تب دیگری تغییر کرده‌اند. پیش از بارگذاری مجدد، تغییرات فرم را یادداشت کنید." : error?.status === 403 ? "برای این تغییر به دسترسی مدیر نیاز دارید." : error?.status === 401 ? "نشست شما پایان یافته است. دوباره وارد شوید." : "ذخیره انجام نشد. اطلاعات فرم حفظ شده است؛ دوباره تلاش کنید.";
+        if (conflict) document.querySelector(".admin-status-chip").title = window.ROMANO_ADMIN_I18N.translate(message);
         window.RomanoToast?.(message, "danger");
         return false;
     } finally {
@@ -564,6 +567,7 @@ async function syncRemoteSnapshot(snapshot = {}) {
     const payload = {
         // "replace": the admin state is authoritative, so deleted items are deleted on the server too.
         mode: "replace",
+        ...(remoteCatalogRevision ? { baseRevision: remoteCatalogRevision } : {}),
         restaurant: (() => { const r = snapshot.restaurant || state.restaurant || {}; return { name: r.name || "ROMANO", tagline: r.tagline || "", description: r.description || "", phone: r.phone || "", address: r.address || "", instagram: r.instagram === "#" ? "" : (r.instagram || ""), currency: r.currency || undefined, ...withTranslations(r) }; })(),
         categories,
         products
@@ -573,6 +577,7 @@ async function syncRemoteSnapshot(snapshot = {}) {
     // Use the persisted image URLs, preventing repeated uploads on later saves.
     if (result.data?.restaurant && Array.isArray(result.data.categories) && Array.isArray(result.data.products)) {
         const timestamps = new Map(productsValue.map(p => [p.id, { createdAt: p.createdAt, updatedAt: p.updatedAt }]));
+        remoteCatalogRevision = typeof result.data.revision === "string" ? result.data.revision : null;
         state.restaurant = result.data.restaurant;
         state.categories = result.data.categories;
         state.products = result.data.products.map(p => ({ ...p, ...timestamps.get(p.id) }));

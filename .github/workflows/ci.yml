@@ -80,3 +80,13 @@ jobs:
       - run: node --test backend/qa/phone-auth-http.test.mjs
 
       - run: node --test backend/qa/admin-auth-http.test.mjs
+      - run: node --test backend/qa/catalog-revision-http.test.mjs
+      - name: Verify the local QR and restaurant order contract
+        working-directory: backend
+        env:
+          VPS_QR_TEST_DATABASE: isolated-ci
+        run: |
+          node --input-type=module -e 'import pg from "pg"; const client=new pg.Client({connectionString:process.env.DATABASE_URL}); await client.connect(); try { await client.query("CREATE DATABASE vps_qr_qa"); } finally { await client.end(); }'
+          export DATABASE_URL="postgres://postgres:qa-password@127.0.0.1:5432/vps_qr_qa"
+          npm run migrate
+          node --test qa/vps-qr-http.test.mjs

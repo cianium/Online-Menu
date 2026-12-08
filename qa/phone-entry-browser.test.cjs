@@ -128,6 +128,59 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname)&&base.protocol==='ht
     console.log('PASS auth entry '+scenario+' in all four locales (mocked API)');
    }finally{await ctx.close();}
   }
+  for(const admin of [false,true]){
+   const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+   const counts={start:0,verify:0};
+   try{
+    await ctx.route('**/*',async route=>{
+     const url=new URL(route.request().url()),path=url.pathname.slice('/api/v1'.length);
+     if(url.origin!==base.origin)return route.abort();
+     if(!url.pathname.startsWith('/api/v1/'))return route.continue();
+     let data=null;
+     if(path.startsWith('/public/restaurants/'))data={restaurant:{name:'QA Restaurant',currency:'TRY'},categories:[],products:[]};
+     if(path==='/auth/admin/status')data={enabled:true,configured:true};
+     if(path==='/auth/phone/status')data={enabled:true};
+     if(path==='/auth/csrf')data={csrfToken:'qa-csrf'};
+     if(path==='/auth/phone/lookup')data={needsName:false};
+     if(path==='/auth/phone/start'){counts.start++;data={challenge:'challenge-'+counts.start,resendAfter:60,expiresIn:300};}
+     if(path==='/auth/admin/enroll'){counts.start++;data={enrollment:'y'.repeat(43),secret:'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',uri:'otpauth://totp/RAMEN%3Aqa_owner?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',expiresIn:600};}
+     if(path==='/auth/phone/verify'||path==='/auth/admin/confirm')counts.verify++;
+     return route.fulfill({json:{data,error:null}});
+    });
+    const page=await ctx.newPage();
+    await page.clock.install();
+    await page.goto(new URL(admin?'?login=admin':'?login=1',base).href);
+    const form=page.locator(admin?'#admin-auth-entry':'#phone-auth-entry'),submit=form.locator('button[type=submit]');
+    await form.locator('select').selectOption('en');
+    if(admin){
+     await form.getByRole('button',{name:'Management registration',exact:true}).click();
+     const values={username:'qa_owner',contact:'owner@example.test',license:'x'.repeat(43),password:'QA-password-only-123',passwordConfirm:'QA-password-only-123'};
+     for(const [name,value] of Object.entries(values))await form.locator('input[name="'+name+'"]').fill(value);
+    }else{
+     await form.locator('input[name=phone]').fill('۰۹۱۲۳۴۵۶۷۸۹');
+    }
+    await submit.click();
+    const code=form.locator('input[name=code]');
+    await code.fill('۱۲۳۴۵۶');
+    await page.clock.fastForward(admin?601000:301000);
+    assert.equal(await code.isDisabled(),true);
+    assert.equal(await submit.isDisabled(),true);
+    assert.match(await form.locator('.customer-entry-intro').innerText(),/expired/);
+    await form.locator('form').evaluate(n=>n.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})));
+    assert.equal(counts.verify,0);
+    if(admin){
+     await form.getByRole('button',{name:/Back to registration/}).click();
+     assert.equal(await form.locator('input[name=contact]').isVisible(),true);
+    }else{
+     await form.getByRole('button',{name:'Resend code',exact:true}).click();
+     await form.getByText('Enter the six-digit code sent to your number.',{exact:true}).waitFor();
+     assert.equal(counts.start,2);
+     await code.fill('۱۲۳۴۵۶');
+     assert.equal(await submit.isDisabled(),false);
+    }
+    console.log('PASS expired '+(admin?'admin setup':'customer code')+' blocks stale submit and permits restart');
+   }finally{await ctx.close();}
+  }
   // A production admin entry must stay isolated and usable even when the public catalog is unavailable.
   const prod=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
   try{
