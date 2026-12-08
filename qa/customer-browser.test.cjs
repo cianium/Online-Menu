@@ -783,10 +783,15 @@ async function ready(p){
  });
  await check('Mobile back-to-top control stays clear of bottom navigation',async()=>{
   await p.setViewportSize({width:390,height:900});
-  await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  await p.evaluate(async()=>{
+   window.scrollTo({top:document.scrollingElement.scrollHeight,behavior:'instant'});
+   // Let the scroll handler record the bottom position before reversing direction.
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.equal(await p.evaluate(()=>Math.abs(document.scrollingElement.scrollHeight-innerHeight-scrollY)<=1),true);
   await p.waitForFunction(()=>!document.querySelector('.rv4-back-top')?.classList.contains('is-visible'));
-   await p.evaluate(()=>window.scrollBy({top:-80,behavior:'instant'}));
-   await p.waitForFunction(()=>document.querySelector('.rv4-back-top')?.classList.contains('is-visible'));
+  await p.evaluate(()=>window.scrollBy({top:-80,behavior:'instant'}));
+  await p.waitForFunction(()=>document.querySelector('.rv4-back-top')?.classList.contains('is-visible'));
   const topBox=await p.locator('.rv4-back-top').boundingBox();
   const navBox=await p.locator('.ramen-bottom-nav').boundingBox();
   assert.ok(topBox && navBox && topBox.y+topBox.height<=navBox.y-8,JSON.stringify({topBox,navBox}));
