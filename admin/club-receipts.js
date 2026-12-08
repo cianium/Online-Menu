@@ -100,12 +100,12 @@
     const report=await api.financeRevenue($('vps-finance-days').value);
     if(stamp!==reportSerial||!live()||!active('dashboard'))return;
     const rendered=figure(report);
-    mount.hidden=false;if(previous)previous.hidden=true;results.replaceChildren(rendered.node);
+    mount.classList.add('overview-revenue');mount.hidden=false;if(previous)previous.hidden=true;results.replaceChildren(rendered.node);
     status.textContent=rendered.hasData?(localDay(rendered.start)+' تا '+localDay(report.today)+' · امروز ممکن است هنوز کامل نباشد.'):'در این دو دوره پرداخت ثبت‌شده‌ای وجود ندارد.';
    }catch(error){
     if(stamp!==reportSerial||!live()||!active('dashboard'))return;
-    if(localUnavailable(error)){mount.hidden=true;if(previous)previous.hidden=false;return;}
-    status.textContent='دریافت گزارش انجام نشد. دوباره تلاش کنید.';results.replaceChildren();mount.hidden=false;
+    if(localUnavailable(error)){mount.hidden=true;mount.classList.remove('overview-revenue');if(previous)previous.hidden=false;return;}
+    status.textContent='دریافت گزارش انجام نشد. دوباره تلاش کنید.';results.replaceChildren();mount.classList.add('overview-revenue');mount.hidden=false;
    }
  }
  $('vps-club-search')?.addEventListener('submit',e=>{e.preventDefault();q=new FormData(e.target).get('q').trim();offset=0;void members();});
@@ -115,7 +115,7 @@
  document.addEventListener('romano:receipt-changed',()=>{if(active('dashboard'))void revenue();});
  new MutationObserver(()=>{
    if(live()){if(active('dashboard'))void revenue();if(active('loyalty'))void members();return;}
-   memberSerial++;reportSerial++;$('vps-club-admin').hidden=true;$('vps-club-search').reset();$('vps-club-list').replaceChildren();$('vps-finance').hidden=true;
+   memberSerial++;reportSerial++;$('vps-club-admin').hidden=true;$('vps-club-search').reset();$('vps-club-list').replaceChildren();$('vps-finance').hidden=true;$('vps-finance').classList.remove('overview-revenue');
    $('vps-finance-result').replaceChildren();const previous=$('revenue-title')?.closest('article');if(previous)previous.hidden=false;
    q='';offset=0;
  }).observe(app,{attributes:true,attributeFilter:['inert']});
